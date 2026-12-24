@@ -68,41 +68,34 @@ function cloneItemFromSample(sample, custom, categoryName) {
   return item;
 }
 
-function buildInjectedCategories(sampleCat, arrayKey, sampleItem) {
-  return CUSTOM_CATEGORIES.map((cat) => {
-    const clonedCat = Object.assign({}, sampleCat);
-    for (const key of Object.keys(clonedCat)) {
-      const lk = key.toLowerCase();
-      if (lk === "id" || lk === "category_id" || lk === "categoryid" || lk === "key") {
-        clonedCat[key] = cat.id;
-      } else if (lk === "name" || lk === "title" || lk === "label" || lk === "display_name" || lk === "displayname") {
-        clonedCat[key] = cat.name;
-      }
-    }
-    clonedCat[arrayKey] = cat.items.map((it) => cloneItemFromSample(sampleItem, it, cat.name));
-    return clonedCat;
-  });
-}
-
 function injectIntoFilterJson(parsed) {
-  // Trường hợp 1: Mảng các danh mục [{ title: "Goofy", filters/items: [...] }]
   if (Array.isArray(parsed) && parsed.length > 0 && parsed[0] && typeof parsed[0] === "object") {
     const sampleCat = parsed[0];
     const arrayKey = Object.keys(sampleCat).find(
       (k) => Array.isArray(sampleCat[k]) && sampleCat[k].length > 0 && typeof sampleCat[k][0] === "object"
     );
     if (arrayKey) {
-      const injected = buildInjectedCategories(sampleCat, arrayKey, sampleCat[arrayKey][0]);
+      const injected = CUSTOM_CATEGORIES.map((cat) => {
+        const clonedCat = Object.assign({}, sampleCat);
+        for (const key of Object.keys(clonedCat)) {
+          const lk = key.toLowerCase();
+          if (lk === "id" || lk === "category_id" || lk === "categoryid" || lk === "key") {
+            clonedCat[key] = cat.id;
+          } else if (lk === "name" || lk === "title" || lk === "label" || lk === "display_name" || lk === "displayname") {
+            clonedCat[key] = cat.name;
+          }
+        }
+        clonedCat[arrayKey] = cat.items.map((it) => cloneItemFromSample(sampleCat[arrayKey][0], it, cat.name));
+        return clonedCat;
+      });
       return { modified: true, data: [...injected, ...parsed], sampleCat, sampleItem: sampleCat[arrayKey][0] };
     }
-    // Trường hợp 2: Mảng phẳng các item có trường category
     const injectedItems = CUSTOM_CATEGORIES.flatMap((cat) =>
       cat.items.map((it) => cloneItemFromSample(parsed[0], it, cat.name))
     );
     return { modified: true, data: [...injectedItems, ...parsed], sampleCat: null, sampleItem: parsed[0] };
   }
 
-  // Trường hợp 3: Object bọc ngoài danh sách danh mục (vd: { categories: [...] })
   if (parsed && typeof parsed === "object") {
     for (const topKey of Object.keys(parsed)) {
       if (Array.isArray(parsed[topKey]) && parsed[topKey].length > 0) {
@@ -128,78 +121,89 @@ if (!isResponse) {
   $done({ headers });
 } else {
   let body = $response.body || "";
-  if (!body) {
-    $done({ body });
-  } else {
-    let debugPayload = null;
+  let debugPayload = null;
 
-    try {
-      const cfg = JSON.parse(body);
-      if (cfg && cfg.entries && typeof cfg.entries === "object") {
-        const entries = cfg.entries;
-        const keys = Object.keys(entries);
-        let matchedInfo = null;
+  try {
+    const cfg = JSON.parse(body);
+    const entries = cfg && cfg.entries && typeof cfg.entries === "object" ? cfg.entries : null;
 
-        for (const k of keys) {
-          const lk = k.toLowerCase();
-          const val = entries[k];
+    if (entries) {
+      const keys = Object.keys(entries);
+      let matchedInfo = null;
+      const filterPreview = {};
 
-          // Bật cờ mở nút "Tạo diện mạo" (create filter) nếu đang tắt
-          if (val === "false" && (lk.includes("create_filter") || lk.includes("custom_filter") || lk.includes("photobooth"))) {
-            entries[k] = "true";
-          }
+      for (const k of keys) {
+        const lk = k.toLowerCase();
+        const val = entries[k];
 
-          // Bắt chính xác trường chứa danh sách bộ lọc Goofy / Okay Wig / Bowling Ball
-          if (
-            typeof val === "string" &&
-            (val.includes("Okay Wig") || val.includes("Bowling Ball") || val.includes('"Goofy"'))
-          ) {
-            try {
-              const parsed = JSON.parse(val);
-              const res = injectIntoFilterJson(parsed);
-              if (res.modified) {
-                entries[k] = JSON.stringify(res.data);
-                matchedInfo = {
-                  matchedKey: k,
-                  sampleCat: res.sampleCat,
-                  sampleItem: res.sampleItem
-                };
-              }
-            } catch (e) {}
-          }
+        if (
+          lk.includes("filter") ||
+          lk.includes("look") ||
+          lk.includes("style") ||
+          lk.includes("photo") ||
+          lk.includes("caption") ||
+          lk.includes("camera") ||
+          lk.includes("ai")
+        ) {
+          filterPreview[k] = typeof val === "string" ? val.slice(0, 600) : val;
         }
 
-        body = JSON.stringify(cfg);
-        if (keys.length > 0) {
-          debugPayload = {
-            url: ($request.url || "").split("?")[0],
-            totalKeys: keys.length,
-            matchedInfo,
-            keys
-          };
+        if (
+          val === "false" &&
+          (lk.includes("create_filter") || lk.includes("custom_filter") || lk.includes("photobooth"))
+        ) {
+          entries[k] = "true";
+        }
+
+        if (
+          typeof val === "string" &&
+          (val.includes("Okay Wig") || val.includes("Bowling Ball") || val.includes("Goofy"))
+        ) {
+          try {
+            const parsed = JSON.parse(val);
+            const res = injectIntoFilterJson(parsed);
+            if (res.modified) {
+              entries[k] = JSON.stringify(res.data);
+              matchedInfo = {
+                matchedKey: k,
+                sampleCat: res.sampleCat,
+                sampleItem: res.sampleItem
+              };
+            }
+          } catch (e) {}
         }
       }
-    } catch (e) {}
 
-    if (debugPayload) {
-      let finished = false;
-      const finish = () => {
-        if (!finished) {
-          finished = true;
-          $done({ body });
-        }
+      body = JSON.stringify(cfg);
+      debugPayload = {
+        type: "firebase_cfg",
+        state: cfg.state || "",
+        totalKeys: keys.length,
+        matchedInfo,
+        filterPreview,
+        keys
       };
-      setTimeout(finish, 2500);
-      $httpClient.post(
-        {
-          url: RENDER_DEBUG,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(debugPayload)
-        },
-        () => finish()
-      );
     } else {
-      $done({ body });
+      debugPayload = {
+        type: "firebase_no_entries",
+        state: cfg && cfg.state ? cfg.state : "unknown"
+      };
     }
+  } catch (e) {
+    debugPayload = { type: "firebase_parse_err", err: String(e) };
+  }
+
+  try {
+    $httpClient.post(
+      {
+        url: RENDER_DEBUG,
+        timeout: 3,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(debugPayload)
+      },
+      () => $done({ body })
+    );
+  } catch (e) {
+    $done({ body });
   }
 }
