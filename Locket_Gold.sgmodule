@@ -23,8 +23,8 @@ My_Locket_RC_Main = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\
 My_Locket_RC_Bak = type=http-response, pattern=^https:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=2.1, requires-body=1, max-size=-1, timeout=60
 
 # --- 3. Huy hiệu Gold & Custom Caption ---
-My_Locket_Badge_Req = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/changeProfileInfo(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_badge.js?v=2.1, requires-body=1, max-size=65536, timeout=10
-My_Locket_Badge_Res = type=http-response, pattern=^https:\/\/api\.locketcamera\.com\/fetchUserV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_badge.js?v=2.1, requires-body=1, max-size=-1, timeout=10
+My_Locket_Badge_Req = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/changeProfileInfo(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_badge.js?v=2.2, requires-body=1, max-size=65536, timeout=10
+My_Locket_Badge_Res = type=http-response, pattern=^https:\/\/api\.locketcamera\.com\/fetchUserV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_badge.js?v=2.2, requires-body=1, max-size=-1, timeout=10
 My_Locket_Moment = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/postMomentV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js?v=2.1, requires-body=1, max-size=-1, timeout=25
 
 # --- 4. Ghép ảnh Photobooth về Render cá nhân ---
