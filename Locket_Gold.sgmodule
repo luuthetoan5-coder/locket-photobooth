@@ -27,12 +27,12 @@ Locket_Moment = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/po
 Locket_Photobooth = type=http-request, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js
 
 [URL Rewrite]
-^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateCaption(?:\?.*)?$ https://TEN-APP-RENDER.onrender.com/generateCaption 307
-^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?createFilter(?:\?.*)?$ https://TEN-APP-RENDER.onrender.com/createFilter 307
-^https:\/\/api\.locketcamera\.com\/media\/pb-result\/([a-f0-9]{32}\.jpg(?:\?[^\s#]*)?)$ https://TEN-APP-RENDER.onrender.com/pb-result/$1 302
+^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateCaption(?:\?.*)?$ https://locket-photobooth.onrender.com/generateCaption 307
+^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?createFilter(?:\?.*)?$ https://locket-photobooth.onrender.com/createFilter 307
+^https:\/\/api\.locketcamera\.com\/media\/pb-result\/([a-f0-9]{32}\.jpg(?:\?[^\s#]*)?)$ https://locket-photobooth.onrender.com/pb-result/$1 302
 
 [Rule]
-DOMAIN,TEN-APP-RENDER.onrender.com,DIRECT
+DOMAIN,locket-photobooth.onrender.com,DIRECT
 AND,((DOMAIN,api.locketcamera.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
