@@ -19,36 +19,41 @@ function postDebug(payload, cb) {
   }
 }
 
-function makeStaticCaption(id, text, emoji, colors, textColor, sortOrder) {
+function makeCaptionItem(id, text, emoji, colors, textColor, sortOrder) {
+  const caption = {
+    background: { colors },
+    max_lines: 1,
+    text,
+    localized_text: { en: text, vi: text },
+    text_color: textColor || "#FFFFFFE6",
+    type: "static_content"
+  };
+  if (emoji) {
+    caption.icon = { data: emoji, type: "emoji" };
+  }
   return {
     overlay_id: `caption:${id}`,
     source: "remote",
-    caption: {
-      background: { colors },
-      icon: { data: emoji, type: "emoji" },
-      max_lines: 1,
-      text,
-      localized_text: { en: text, vi: text },
-      text_color: textColor || "#FFFFFFE6",
-      type: "static_content"
-    },
+    caption,
     sort_order: sortOrder
   };
 }
 
-const DECORATIVE_CAPTIONS = [
-  makeStaticCaption("tet_lixi_2027", "Tết lì xì tôi: 500k hay nhiều hơn?", "🧧", ["#145369", "#D32F2F"], "#FFFFFFE6", 9),
-  makeStaticCaption("halloween_custom", "Halloween", "🎃", ["#7C2D12", "#EA580C"], "#FFFFFFE6", 10),
-  makeStaticCaption("noel_green_custom", "Giáng sinh an lành", "🕯️", ["#14532D", "#16A34A"], "#FFFFFFE6", 11),
-  makeStaticCaption("noel_red_custom", "Giáng sinh an lành", "🎄", ["#991B1B", "#EF4444"], "#FFFFFFE6", 12),
-  makeStaticCaption("hello_2027_gold", "Xin chào 2027!", "🙌", ["#FEF08A", "#FBBF24"], "#18181BE6", 13),
-  makeStaticCaption("hello_2027_purple", "Xin chào 2027!", "🌠", ["#4338CA", "#7C3AED"], "#FFFFFFE6", 14),
-  makeStaticCaption("year_2027", "2027", "✨", ["#F97316", "#EF4444"], "#FFFFFFE6", 15),
-  makeStaticCaption("breaking_news_custom", "Tin nóng", "📰", ["#B91C1C", "#EF4444"], "#FFFFFFE6", 16),
-  makeStaticCaption("quote_custom", "Trích dẫn", "❝", ["#F4F4F5", "#D4D4D8"], "#18181BE6", 17)
+const CAPTION_PRESETS = [
+  makeCaptionItem("tet_lixi_2027", "Tết lì xì tôi: 500k hay nhiều hơn?", "🧧🧧", ["#16657A", "#C62828"], "#FFFFFFE6", 9),
+  makeCaptionItem("halloween_custom", "Halloween", "🎃", ["#5D2A0C", "#C85A17"], "#FFFFFFE6", 10),
+  makeCaptionItem("noel_green_custom", "Giáng sinh an lành", "🕯️", ["#14532D", "#16A34A"], "#FFFFFFE6", 11),
+  makeCaptionItem("noel_red_custom", "Giáng sinh an lành", "🎄", ["#991B1B", "#DC2626"], "#FFFFFFE6", 12),
+  makeCaptionItem("hello_2027_gold", "Xin chào 2027!", "🥂", ["#FFE58F", "#F5B82E"], "#18181BE6", 13),
+  makeCaptionItem("hello_2027_purple", "Xin chào 2027!", "🌠", ["#3B28CC", "#7C3AED"], "#FFFFFFE6", 14),
+  makeCaptionItem("year_2027", "2027", "", ["#FB7185", "#EA580C"], "#FFFFFFE6", 15),
+  makeCaptionItem("zodiac_capricorn", "Mùa Ma Kết", "♑", ["#334155", "#475569"], "#FFFFFFE6", 16),
+  makeCaptionItem("breaking_news_custom", "Tin nóng", "📰", ["#EF4444", "#B91C1C"], "#FFFFFFE6", 17),
+  makeCaptionItem("quote_custom", "Trích dẫn", "❝", ["#F4F4F5", "#E4E4E7"], "#18181BE6", 18),
+  makeCaptionItem("review_custom", "Review", "⭐", ["#2C2C2E", "#2C2C2E"], "#FFFFFFE6", 19),
+  makeCaptionItem("tiktok_link_custom", "Thêm một liên kết", "🔗", ["#27272A", "#27272A"], "#FFFFFFE6", 20)
 ];
 
-// 1. Quét tên cổng API Locket (không sửa dữ liệu, chỉ ghi nhận khi thấy cổng mới)
 if (!isFirebase) {
   const m = reqUrl.match(/^https?:\/\/([^/]+)(\/[^?]*)/);
   const endpoint = m ? m[1] + m[2] : "";
@@ -66,7 +71,6 @@ if (!isFirebase) {
     }
   }
 } else if (!isResponse) {
-  // 2. Chiều gửi Firebase: xóa cache + giả lập US
   const headers = Object.assign({}, $request.headers);
   for (const key of Object.keys(headers)) {
     const lk = key.toLowerCase();
@@ -90,7 +94,6 @@ if (!isFirebase) {
   }
   $done(reqBody ? { headers, body: reqBody } : { headers });
 } else {
-  // 3. Chiều nhận Firebase: chèn thẳng 9 chú thích vào nhóm Decorative có sẵn
   let body = $response.body || "";
   let debugPayload = null;
 
@@ -111,10 +114,10 @@ if (!isFirebase) {
                 const copy = Object.assign({}, it);
                 delete copy.daily_start_hour;
                 delete copy.daily_end_hour;
-                copy.sort_order = 18 + idx;
+                copy.sort_order = 21 + idx;
                 return copy;
               });
-              dec.items = [...DECORATIVE_CAPTIONS, ...cleanedOld];
+              dec.items = [...CAPTION_PRESETS, ...cleanedOld];
               injectedCount = dec.items.length;
               entries.overlay_items = JSON.stringify(sections);
             }
@@ -139,8 +142,7 @@ if (!isFirebase) {
       debugPayload = {
         type: "firebase_res_v27",
         totalKeys: Object.keys(entries).length,
-        decorativeItemsCount: injectedCount,
-        allKeys: Object.keys(entries)
+        decorativeItemsCount: injectedCount
       };
     } else {
       debugPayload = { type: "firebase_no_entries_v27", state: cfg && cfg.state ? cfg.state : "unknown" };
