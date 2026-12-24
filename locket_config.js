@@ -8,7 +8,7 @@ function postDebug(payload, cb) {
     $httpClient.post(
       {
         url: RENDER_DEBUG,
-        timeout: 3,
+        timeout: 4,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       },
@@ -28,9 +28,7 @@ function makeCaptionItem(id, text, emoji, colors, textColor, sortOrder) {
     text_color: textColor || "#FFFFFFE6",
     type: "static_content"
   };
-  if (emoji) {
-    caption.icon = { data: emoji, type: "emoji" };
-  }
+  if (emoji) caption.icon = { data: emoji, type: "emoji" };
   return {
     overlay_id: `caption:${id}`,
     source: "remote",
@@ -54,23 +52,14 @@ const CAPTION_PRESETS = [
   makeCaptionItem("tiktok_link_custom", "Thêm một liên kết", "🔗", ["#27272A", "#27272A"], "#FFFFFFE6", 20)
 ];
 
-if (!isFirebase) {
-  const m = reqUrl.match(/^https?:\/\/([^/]+)(\/[^?]*)/);
-  const endpoint = m ? m[1] + m[2] : "";
-  if (!endpoint) {
-    $done({});
-  } else {
-    const raw = $persistentStore.read("locket_api_list_v27") || "";
-    const list = raw ? raw.split("|") : [];
-    if (list.includes(endpoint)) {
-      $done({});
-    } else {
-      list.push(endpoint);
-      $persistentStore.write(list.join("|"), "locket_api_list_v27");
-      postDebug({ type: "locket_apis_v27", latest: endpoint, all: list }, () => $done({}));
-    }
-  }
+// 1. Bắt dữ liệu trả về của getFilters và getMomentOverlayData
+if (!isFirebase && isResponse) {
+  const body = $response.body || "";
+  const endpoint = reqUrl.includes("getFilters") ? "getFilters" : "getMomentOverlayData";
+  const preview = body.length > 6000 ? body.slice(0, 6000) + "...[truncated]" : body;
+  postDebug({ type: "api_res_v28", endpoint, length: body.length, preview }, () => $done({ body }));
 } else if (!isResponse) {
+  // 2. Chiều gửi Firebase
   const headers = Object.assign({}, $request.headers);
   for (const key of Object.keys(headers)) {
     const lk = key.toLowerCase();
@@ -83,17 +72,9 @@ if (!isFirebase) {
       delete headers[key];
     }
   }
-  let reqBody = $request.body;
-  if (reqBody) {
-    try {
-      const obj = JSON.parse(reqBody);
-      obj.countryCode = "US";
-      obj.timeZone = "America/New_York";
-      reqBody = JSON.stringify(obj);
-    } catch (e) {}
-  }
-  $done(reqBody ? { headers, body: reqBody } : { headers });
+  $done({ headers });
 } else {
+  // 3. Chiều nhận Firebase: lọc ra đúng các khóa AI Filter / Photobooth vùng Mỹ
   let body = $response.body || "";
   let debugPayload = null;
 
@@ -102,8 +83,6 @@ if (!isFirebase) {
     const entries = cfg && cfg.entries && typeof cfg.entries === "object" ? cfg.entries : null;
 
     if (entries) {
-      let injectedCount = 0;
-
       if (typeof entries.overlay_items === "string") {
         try {
           const sections = JSON.parse(entries.overlay_items);
@@ -118,37 +97,32 @@ if (!isFirebase) {
                 return copy;
               });
               dec.items = [...CAPTION_PRESETS, ...cleanedOld];
-              injectedCount = dec.items.length;
               entries.overlay_items = JSON.stringify(sections);
             }
           }
         } catch (e) {}
       }
 
-      if (typeof entries.feature_gates === "string") {
-        try {
-          const fg = JSON.parse(entries.feature_gates);
-          if (fg.longer_video === "disabled") fg.longer_video = "subscriber";
-          entries.feature_gates = JSON.stringify(fg);
-        } catch (e) {}
+      const usKeys = {};
+      const keywords = ["filter", "ai_", "_ai", "booth", "look", "gen_", "magic", "studio", "overlay", "caption", "feature_gates"];
+      for (const k of Object.keys(entries)) {
+        const lk = k.toLowerCase();
+        if (lk.includes("sentry") || lk.includes("appsflyer") || lk.startsWith("android_")) continue;
+        if (keywords.some((w) => lk.includes(w))) {
+          const v = entries[k];
+          usKeys[k] = typeof v === "string" && v.length > 500 ? v.slice(0, 500) + "..." : v;
+        }
       }
-
-      entries.beta_features_enabled = "true";
-      entries.link_caption_link_enabled = "true";
-      entries.music_caption_enabled = "true";
-      entries.music_caption_song_preview_enabled = "true";
 
       body = JSON.stringify(cfg);
       debugPayload = {
-        type: "firebase_res_v27",
+        type: "firebase_us_v28",
         totalKeys: Object.keys(entries).length,
-        decorativeItemsCount: injectedCount
+        usKeys
       };
-    } else {
-      debugPayload = { type: "firebase_no_entries_v27", state: cfg && cfg.state ? cfg.state : "unknown" };
     }
   } catch (e) {
-    debugPayload = { type: "firebase_err_v27", err: String(e) };
+    debugPayload = { type: "firebase_err_v28", err: String(e) };
   }
 
   postDebug(debugPayload, () => $done({ body }));
