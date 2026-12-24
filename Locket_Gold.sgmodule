@@ -1,10 +1,40 @@
-#!name=Locket Gold
-#!desc=Mở khóa quyền lợi Locket Gold qua RevenueCat
+#!name=Locket Gold & Custom Suite (Cá nhân)
+#!desc=Mở khóa Locket Gold, tùy chỉnh Caption, chặn QUIC/ETag ổn định MITM và kết nối Worker cá nhân.
 #!system=ios
 
-[Script]
-locket_delete_header = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/?(.*?)*$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/delete_header.js
-locket_gold = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/?(.*?)*$), requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_gold.js
+[General]
+force-http-engine-hosts = %APPEND% api.locketcamera.com:443, us-central1-locket-4252a.cloudfunctions.net:443, firebaseremoteconfig.googleapis.com:443, api.revenuecat.com:443, api.rc-backup.com:443
 
 [MITM]
-hostname = %APPEND% api.revenuecat.com
+enable = true
+hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunctions.net, firebaseremoteconfig.googleapis.com, api.revenuecat.com, api.rc-backup.com
+
+[Header Rewrite]
+# Xóa cache header để luôn nhận cấu hình mới (không cần file delete_header.js)
+^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del X-RevenueCat-ETag
+^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del x-revenuecat-etag
+^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-None-Match
+^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-Modified-Since
+^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del If-None-Match
+^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del if-none-match
+^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del x-goog-if-none-match
+^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del X-Goog-If-None-Match
+
+[Script]
+Locket_Gold_Main = type=http-response, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers\/[^/]+$), requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_gold.js
+Locket_Moment_Caption = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/postMomentV2(?:\?.*)?$, requires-body=1, max-size=-1, timeout=25, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js
+Locket_Remote_Cfg = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js
+
+[URL Rewrite]
+# Điều hướng generateCaption & createFilter về Cloudflare Worker của chính bạn
+^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateCaption(?:\?.*)?$ https://TEN-WORKER-CUA-BAN.workers.dev/generateCaption 307
+^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?createFilter(?:\?.*)?$ https://TEN-WORKER-CUA-BAN.workers.dev/createFilter 307
+
+[Rule]
+# Cho Worker cá nhân đi thẳng & chặn UDP/QUIC để MITM luôn bắt được gói tin Locket
+DOMAIN,TEN-WORKER-CUA-BAN.workers.dev,DIRECT
+AND,((DOMAIN,api.locketcamera.com), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,api.revenuecat.com), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,api.rc-backup.com), (PROTOCOL,UDP)),REJECT
