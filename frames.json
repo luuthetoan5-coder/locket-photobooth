@@ -1,11 +1,161 @@
 [
   {
-    "category": "Giáng Sinh 🎄",
+    "category": "HPU2",
     "items": [
+      {
+        "id": "hpu2_red",
+        "name": "Photobooth HPU2",
+        "frame_url": "/frames/hpu2_red.png",
+        "slots": [
+          { "x": 0.07, "y": 0.12, "w": 0.41, "h": 0.39 },
+          { "x": 0.52, "y": 0.12, "w": 0.41, "h": 0.39 },
+          { "x": 0.07, "y": 0.54, "w": 0.41, "h": 0.39 },
+          { "x": 0.52, "y": 0.54, "w": 0.41, "h": 0.39 }
+        ]
+      },
+      {
+        "id": "hpu2_pink",
+        "name": "Photobooth HPU2",
+        "frame_url": "/frames/hpu2_pink.png",
+        "slots": [
+          { "x": 0.07, "y": 0.13, "w": 0.41, "h": 0.38 },
+          { "x": 0.52, "y": 0.13, "w": 0.41, "h": 0.38 },
+          { "x": 0.07, "y": 0.54, "w": 0.41, "h": 0.38 },
+          { "x": 0.52, "y": 0.54, "w": 0.41, "h": 0.38 }
+        ]
+      },
+      {
+        "id": "hpu2_single",
+        "name": "Khung HPU2",
+        "frame_url": "/frames/hpu2_single.png",
+        "slots": [
+          { "x": 0.06, "y": 0.10, "w": 0.88, "h": 0.74 }
+        ]
+      }
+    ]
+  },
+  {
+    "category": "Photobooth Tết 🧧",
+    "items": [
+      {
+        "id": "tet_an_khang",
+        "name": "Tết An Khang Hoa",
+        "frame_url": "/frames/tet_an_khang.png",
+        "slots": [
+          { "x": 0.07, "y": 0.09, "w": 0.41, "h": 0.37 },
+          { "x": 0.52, "y": 0.09, "w": 0.41, "h": 0.37 },
+          { "x": 0.07, "y": 0.49, "w": 0.41, "h": 0.37 },
+          { "x": 0.52, "y": 0.49, "w": 0.41, "h": 0.37 }
+        ]
+      },
+      {
+        "id": "tet_ao_dai",
+        "name": "Sắc Son Áo Dài 4 Ô 🪷",
+        "frame_url": "/frames/tet_ao_dai.png",
+        "slots": [
+          { "x": 0.14, "y": 0.08, "w": 0.34, "h": 0.37 },
+          { "x": 0.52, "y": 0.08, "w": 0.34, "h": 0.37 },
+          { "x": 0.14, "y": 0.48, "w": 0.34, "h": 0.37 },
+          { "x": 0.52, "y": 0.48, "w": 0.34, "h": 0.37 }
+        ]
+      },
+      {
+        "id": "tet_meo_dao",
+        "name": "Tết Mèo Hoa Đào 4",
+        "frame_url": "/frames/tet_meo_dao.png",
+        "slots": [
+          { "x": 0.07, "y": 0.08, "w": 0.41, "h": 0.37 },
+          { "x": 0.52, "y": 0.08, "w": 0.41, "h": 0.37 },
+          { "x": 0.07, "y": 0.48, "w": 0.41, "h": 0.37 },
+          { "x": 0.52, "y": 0.48, "w": 0.41, "h": 0.37 }
+        ]
+      },
+      {
+        "id": "tet_meo_lixi",
+        "name": "Tết Mèo Đỏ Lì Xì 4 Ô 🧧",
+        "frame_url": "/frames/tet_meo_lixi.png",
+        "slots": [
+          { "x": 0.07, "y": 0.09, "w": 0.41, "h": 0.38 },
+          { "x": 0.52, "y": 0.09, "w": 0.41, "h": 0.38 },
+          { "x": 0.07, "y": 0.51, "w": 0.41, "h": 0.38 },
+          { "x": 0.52, "y": 0.51, "w": 0.41, "h": 0.38 }
+        ]
+      },
+      {
+        "id": "tet_mua_lan",
+        "name": "Tết Múa Lân 4 Ô",
+        "frame_url": "/frames/tet_mua_lan.png",
+        "slots": [
+          { "x": 0.07, "y": 0.12, "w": 0.41, "h": 0.37 },
+          { "x": 0.52, "y": 0.12, "w": 0.41, "h": 0.37 },
+          { "x": 0.07, "y": 0.53, "w": 0.41, "h": 0.37 },
+          { "x": 0.52, "y": 0.53, "w": 0.41, "h": 0.37 }
+        ]
+      }
+    ]
+  },
+  {
+    "category": "Photobooth Noel & Lễ Hội 🎄",
+    "items": [
+      {
+        "id": "vang_trang_ngot_ngao",
+        "name": "Vầng Trăng Ngọt Ngào",
+        "frame_url": "/frames/vang_trang_ngot_ngao.png",
+        "slots": [
+          { "x": 0.12, "y": 0.09, "w": 0.36, "h": 0.37 },
+          { "x": 0.52, "y": 0.09, "w": 0.36, "h": 0.37 },
+          { "x": 0.12, "y": 0.50, "w": 0.36, "h": 0.37 },
+          { "x": 0.52, "y": 0.50, "w": 0.36, "h": 0.37 }
+        ]
+      },
+      {
+        "id": "noel_santa",
+        "name": "Noel Ho Ho Ho Santa 4",
+        "frame_url": "/frames/noel_santa.png",
+        "slots": [
+          { "x": 0.07, "y": 0.11, "w": 0.41, "h": 0.38 },
+          { "x": 0.52, "y": 0.11, "w": 0.41, "h": 0.38 },
+          { "x": 0.07, "y": 0.53, "w": 0.41, "h": 0.38 },
+          { "x": 0.52, "y": 0.53, "w": 0.41, "h": 0.38 }
+        ]
+      },
+      {
+        "id": "noel_cay_thong",
+        "name": "Noel Cây Thông",
+        "frame_url": "/frames/noel_cay_thong.png",
+        "slots": [
+          { "x": 0.07, "y": 0.09, "w": 0.41, "h": 0.37 },
+          { "x": 0.52, "y": 0.09, "w": 0.41, "h": 0.37 },
+          { "x": 0.07, "y": 0.49, "w": 0.41, "h": 0.37 },
+          { "x": 0.52, "y": 0.49, "w": 0.41, "h": 0.37 }
+        ]
+      },
+      {
+        "id": "noel_candy",
+        "name": "Noel Kẹo Ngọt Candy",
+        "frame_url": "/frames/noel_candy.png",
+        "slots": [
+          { "x": 0.08, "y": 0.10, "w": 0.40, "h": 0.36 },
+          { "x": 0.52, "y": 0.10, "w": 0.40, "h": 0.36 },
+          { "x": 0.08, "y": 0.50, "w": 0.40, "h": 0.36 },
+          { "x": 0.52, "y": 0.50, "w": 0.40, "h": 0.36 }
+        ]
+      },
+      {
+        "id": "noel_gui_santa",
+        "name": "Noel Gửi Santa",
+        "frame_url": "/frames/noel_gui_santa.png",
+        "slots": [
+          { "x": 0.08, "y": 0.09, "w": 0.40, "h": 0.36 },
+          { "x": 0.52, "y": 0.09, "w": 0.40, "h": 0.36 },
+          { "x": 0.08, "y": 0.49, "w": 0.40, "h": 0.36 },
+          { "x": 0.52, "y": 0.49, "w": 0.40, "h": 0.36 }
+        ]
+      },
       {
         "id": "noel_doodle",
         "name": "Noel Doodle Cute",
-        "frame_url": "https://locket-photobooth.onrender.com/frames/noel_doodle.png",
+        "frame_url": "/frames/noel_doodle.png",
         "slots": [
           { "x": 0.08, "y": 0.14, "w": 0.40, "h": 0.36 },
           { "x": 0.52, "y": 0.14, "w": 0.40, "h": 0.36 },
@@ -16,45 +166,44 @@
     ]
   },
   {
-    "category": "Ghép Đôi",
+    "category": "Ghép Đôi & Trend ✨",
     "items": [
       {
         "id": "day_to_hong",
         "name": "Dây Tơ Hồng Định Mệnh",
-        "frame_url": "https://locket-photobooth.onrender.com/frames/day_to_hong.png",
+        "frame_url": "/frames/day_to_hong.png",
         "slots": [
           { "x": 0.06, "y": 0.18, "w": 0.42, "h": 0.64 },
           { "x": 0.52, "y": 0.18, "w": 0.42, "h": 0.64 }
         ]
-      }
-    ]
-  },
-  {
-    "category": "Trend",
-    "items": [
+      },
       {
         "id": "khen_che",
         "name": "Khen & Chê",
-        "frame_url": "https://locket-photobooth.onrender.com/frames/khen_che.png",
+        "frame_url": "/frames/khen_che.png",
         "slots": [
           { "x": 0.50, "y": 0.00, "w": 0.50, "h": 0.50 },
           { "x": 0.50, "y": 0.50, "w": 0.50, "h": 0.50 }
         ]
-      }
-    ]
-  },
-  {
-    "category": "Khung 4 Ô",
-    "items": [
+      },
       {
         "id": "melody_pink",
         "name": "My Melody Nơ Hồng",
-        "frame_url": "https://locket-photobooth.onrender.com/frames/melody_pink.png",
+        "frame_url": "/frames/melody_pink.png",
         "slots": [
           { "x": 0.07, "y": 0.07, "w": 0.41, "h": 0.41 },
           { "x": 0.52, "y": 0.07, "w": 0.41, "h": 0.41 },
           { "x": 0.07, "y": 0.52, "w": 0.41, "h": 0.41 },
           { "x": 0.52, "y": 0.52, "w": 0.41, "h": 0.41 }
+        ]
+      },
+      {
+        "id": "classic_single",
+        "name": "Ảnh Đơn (1 Ô)",
+        "frame_url": "",
+        "frameless": true,
+        "slots": [
+          { "x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0 }
         ]
       }
     ]
