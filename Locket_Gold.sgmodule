@@ -1,5 +1,5 @@
-#!name=Locket Gold & Custom Suite (Cá nhân)
-#!desc=Mở khóa Locket Gold, tùy chỉnh Caption, chặn QUIC/ETag ổn định MITM và kết nối Worker cá nhân.
+#!name=Locket Gold & Photobooth (Cá nhân)
+#!desc=Chỉ gồm Locket Gold, Huy hiệu, Custom Caption & Photobooth qua server Render cá nhân.
 #!system=ios
 
 [General]
@@ -10,7 +10,6 @@ enable = true
 hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunctions.net, firebaseremoteconfig.googleapis.com, api.revenuecat.com, api.rc-backup.com
 
 [Header Rewrite]
-# Xóa cache header để luôn nhận cấu hình mới (không cần file delete_header.js)
 ^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del X-RevenueCat-ETag
 ^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del x-revenuecat-etag
 ^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-None-Match
@@ -21,18 +20,19 @@ hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunction
 ^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del X-Goog-If-None-Match
 
 [Script]
-Locket_Gold_Main = type=http-response, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers\/[^/]+$), requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_gold.js
-Locket_Moment_Caption = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/postMomentV2(?:\?.*)?$, requires-body=1, max-size=-1, timeout=25, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js
-Locket_Remote_Cfg = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js
+Locket_Gold = type=http-response, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers\/[^/]+$), requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_gold.js
+Locket_Cfg = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js
+Locket_Badge = type=http-response, pattern=^https:\/\/api\.locketcamera\.com\/fetchUserV2(?:\?.*)?$, requires-body=1, max-size=-1, timeout=10, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_badge.js
+Locket_Moment = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/postMomentV2(?:\?.*)?$, requires-body=1, max-size=-1, timeout=25, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js
+Locket_Photobooth = type=http-request, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js
 
 [URL Rewrite]
-# Điều hướng generateCaption & createFilter về Cloudflare Worker của chính bạn
-^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateCaption(?:\?.*)?$ https://TEN-WORKER-CUA-BAN.workers.dev/generateCaption 307
-^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?createFilter(?:\?.*)?$ https://TEN-WORKER-CUA-BAN.workers.dev/createFilter 307
+^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateCaption(?:\?.*)?$ https://TEN-APP-RENDER.onrender.com/generateCaption 307
+^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?createFilter(?:\?.*)?$ https://TEN-APP-RENDER.onrender.com/createFilter 307
+^https:\/\/api\.locketcamera\.com\/media\/pb-result\/([a-f0-9]{32}\.jpg(?:\?[^\s#]*)?)$ https://TEN-APP-RENDER.onrender.com/pb-result/$1 302
 
 [Rule]
-# Cho Worker cá nhân đi thẳng & chặn UDP/QUIC để MITM luôn bắt được gói tin Locket
-DOMAIN,TEN-WORKER-CUA-BAN.workers.dev,DIRECT
+DOMAIN,TEN-APP-RENDER.onrender.com,DIRECT
 AND,((DOMAIN,api.locketcamera.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
