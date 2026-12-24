@@ -1,30 +1,51 @@
-#!name=Locket Gold & Photobooth (Cá nhân)
-#!desc=Chỉ gồm Locket Gold, Huy hiệu, Custom Caption & Photobooth qua server Render cá nhân.
+#!name=Locket Gold & Photobooth (Bản riêng)
+#!desc=100% độc lập trên GitHub & Render cá nhân: Locket Gold, Huy hiệu, Custom Caption & Photobooth.
+#!version=2.1.0
 #!system=ios
 
 [General]
+ipv6 = false
+bypass-system = true
 force-http-engine-hosts = %APPEND% api.locketcamera.com:443, us-central1-locket-4252a.cloudfunctions.net:443, firebaseremoteconfig.googleapis.com:443, api.revenuecat.com:443, api.rc-backup.com:443
 
 [MITM]
 enable = true
 hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunctions.net, firebaseremoteconfig.googleapis.com, api.revenuecat.com, api.rc-backup.com
 
+[Script]
+# --- 1. Firebase Remote Config (Bảng Filter / Photobooth) ---
+My_Locket_Cfg_Req = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=2.1, timeout=15
+My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=2.1, requires-body=1, max-size=-1, timeout=15
+
+# --- 2. Locket Gold đa server ---
+My_Locket_RC_Hdr = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=2.1, timeout=30
+My_Locket_RC_Main = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=2.1, requires-body=1, max-size=-1, timeout=60
+My_Locket_RC_Bak = type=http-response, pattern=^https:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=2.1, requires-body=1, max-size=-1, timeout=60
+
+# --- 3. Huy hiệu Gold & Custom Caption ---
+My_Locket_Badge_Req = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/changeProfileInfo(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_badge.js?v=2.1, requires-body=1, max-size=65536, timeout=10
+My_Locket_Badge_Res = type=http-response, pattern=^https:\/\/api\.locketcamera\.com\/fetchUserV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_badge.js?v=2.1, requires-body=1, max-size=-1, timeout=10
+My_Locket_Moment = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/postMomentV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js?v=2.1, requires-body=1, max-size=-1, timeout=25
+
+# --- 4. Ghép ảnh Photobooth về Render cá nhân ---
+My_Locket_PB_Req = type=http-request, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=2.1, requires-body=1, max-size=-1, timeout=60
+My_Locket_PB_Res = type=http-response, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=2.1, requires-body=1, max-size=-1, timeout=60
+
 [Header Rewrite]
-^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del X-RevenueCat-ETag
-^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del x-revenuecat-etag
-^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-None-Match
-^https?:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-Modified-Since
+^https?:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del X-RevenueCat-ETag
+^https?:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del x-revenuecat-etag
+^https?:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-None-Match
+^https?:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-Modified-Since
+^https?:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del X-RevenueCat-ETag
+^https?:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del x-revenuecat-etag
+^https?:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-None-Match
+^https?:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del If-Modified-Since
 ^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del If-None-Match
 ^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del if-none-match
+^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del If-Modified-Since
+^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del if-modified-since
 ^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del x-goog-if-none-match
 ^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+ header-del X-Goog-If-None-Match
-
-[Script]
-Locket_Gold = type=http-response, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts$|subscribers\/[^/]+$), requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_gold.js
-Locket_Cfg = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js
-Locket_Badge = type=http-response, pattern=^https:\/\/api\.locketcamera\.com\/fetchUserV2(?:\?.*)?$, requires-body=1, max-size=-1, timeout=10, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_badge.js
-Locket_Moment = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/postMomentV2(?:\?.*)?$, requires-body=1, max-size=-1, timeout=25, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js
-Locket_Photobooth = type=http-request, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, requires-body=1, max-size=-1, timeout=60, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js
 
 [URL Rewrite]
 ^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateCaption(?:\?.*)?$ https://locket-photobooth.onrender.com/generateCaption 307
@@ -33,6 +54,11 @@ Locket_Photobooth = type=http-request, pattern=^https?:\/\/(us-central1-locket-4
 
 [Rule]
 DOMAIN,locket-photobooth.onrender.com,DIRECT
+DOMAIN,appleid.apple.com,DIRECT
+DOMAIN,accounts.google.com,DIRECT
+DOMAIN,oauth2.googleapis.com,DIRECT
+DOMAIN,identitytoolkit.googleapis.com,DIRECT
+DOMAIN,securetoken.googleapis.com,DIRECT
 AND,((DOMAIN,api.locketcamera.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
