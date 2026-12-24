@@ -12,6 +12,7 @@ const GITHUB_RAW =
 const resultCache = new Map();
 const shotSessions = new Map();
 const framePngCache = new Map();
+const debugRecords = [];
 
 const DEFAULT_SLOTS = {
   noel_doodle: [
@@ -305,7 +306,8 @@ app.post("/generateFilteredImage", async (req, res) => {
   try {
     const body = req.body || {};
     const data = body.data || body;
-    const frameId = data.filter_id || data.style_id || data.frame_id || "noel_doodle";
+    const frameId =
+      data.filter_id || data.style_id || data.look_id || data.frame_id || "noel_doodle";
     const sessionKey = `${data.user_id || "default"}_${frameId}`;
 
     const inputBuf = await loadInputImage(body);
@@ -338,9 +340,11 @@ app.post("/generateFilteredImage", async (req, res) => {
       composites.push({ input: resized, left, top });
     }
 
-    // Ưu tiên lấy ảnh khung từ link ngoài nếu bạn tự upload PNG mới, ngược lại dùng khung tích hợp sẵn
     let overlayBuf = null;
-    if (frameItem?.frame_url && !frameItem.frame_url.includes("locket-photobooth.onrender.com")) {
+    if (
+      frameItem?.frame_url &&
+      !frameItem.frame_url.includes("locket-photobooth.onrender.com")
+    ) {
       try {
         const frameRes = await fetch(frameItem.frame_url);
         if (frameRes.ok) {
@@ -430,6 +434,21 @@ app.post("/createFilter", (req, res) => {
       active: true
     }
   });
+});
+
+// 7. Cổng chẩn đoán xem cấu trúc Firebase & Badge trên trình duyệt
+app.post("/debug-cfg", (req, res) => {
+  debugRecords.unshift({
+    time: new Date().toISOString(),
+    data: req.body
+  });
+  if (debugRecords.length > 15) debugRecords.pop();
+  res.json({ ok: true });
+});
+
+app.get("/debug-view", (req, res) => {
+  res.set("Content-Type", "application/json; charset=utf-8");
+  res.send(JSON.stringify({ count: debugRecords.length, records: debugRecords }, null, 2));
 });
 
 app.listen(PORT, () => {
