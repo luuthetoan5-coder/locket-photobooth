@@ -1,4 +1,4 @@
-const RENDER_SERVER = "https://TEN-APP-RENDER.onrender.com";
+const RENDER_SERVER = "https://locket-photobooth.onrender.com";
 
 if (!$request.body) {
   $done({});
