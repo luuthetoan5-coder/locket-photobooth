@@ -1,129 +1,114 @@
-const RENDER_DEBUG = "https://locket-photobooth.onrender.com/debug-cfg";
-const isResponse = typeof $response !== "undefined";
+const RENDER_BASE = "https://locket-photobooth.onrender.com";
 const reqUrl = ($request && $request.url) || "";
-const isFirebase = reqUrl.includes("firebaseremoteconfig.googleapis.com");
+let body = ($response && $response.body) || "";
 
-function postDebug(payload, cb) {
-  try {
-    $httpClient.post(
-      {
-        url: RENDER_DEBUG,
-        timeout: 4,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      },
-      () => cb()
-    );
-  } catch (e) {
-    cb();
-  }
-}
-
-function makeCaptionItem(id, text, emoji, colors, textColor, sortOrder) {
-  const caption = {
+function makeOverlayCaption(id, text, emoji, colors, textColor, category, sortOrder) {
+  const data = {
     background: { colors },
     max_lines: 1,
     text,
-    localized_text: { en: text, vi: text },
     text_color: textColor || "#FFFFFFE6",
     type: "static_content"
   };
-  if (emoji) caption.icon = { data: emoji, type: "emoji" };
+  if (emoji) {
+    data.icon = { data: emoji, type: "emoji" };
+  }
   return {
+    alt_text: text,
+    data,
     overlay_id: `caption:${id}`,
-    source: "remote",
-    caption,
+    overlay_type: "caption",
+    category: category || "seasonal",
     sort_order: sortOrder
   };
 }
 
-const CAPTION_PRESETS = [
-  makeCaptionItem("tet_lixi_2027", "Tết lì xì tôi: 500k hay nhiều hơn?", "🧧🧧", ["#16657A", "#C62828"], "#FFFFFFE6", 9),
-  makeCaptionItem("halloween_custom", "Halloween", "🎃", ["#5D2A0C", "#C85A17"], "#FFFFFFE6", 10),
-  makeCaptionItem("noel_green_custom", "Giáng sinh an lành", "🕯️", ["#14532D", "#16A34A"], "#FFFFFFE6", 11),
-  makeCaptionItem("noel_red_custom", "Giáng sinh an lành", "🎄", ["#991B1B", "#DC2626"], "#FFFFFFE6", 12),
-  makeCaptionItem("hello_2027_gold", "Xin chào 2027!", "🥂", ["#FFE58F", "#F5B82E"], "#18181BE6", 13),
-  makeCaptionItem("hello_2027_purple", "Xin chào 2027!", "🌠", ["#3B28CC", "#7C3AED"], "#FFFFFFE6", 14),
-  makeCaptionItem("year_2027", "2027", "", ["#FB7185", "#EA580C"], "#FFFFFFE6", 15),
-  makeCaptionItem("zodiac_capricorn", "Mùa Ma Kết", "♑", ["#334155", "#475569"], "#FFFFFFE6", 16),
-  makeCaptionItem("breaking_news_custom", "Tin nóng", "📰", ["#EF4444", "#B91C1C"], "#FFFFFFE6", 17),
-  makeCaptionItem("quote_custom", "Trích dẫn", "❝", ["#F4F4F5", "#E4E4E7"], "#18181BE6", 18),
-  makeCaptionItem("review_custom", "Review", "⭐", ["#2C2C2E", "#2C2C2E"], "#FFFFFFE6", 19),
-  makeCaptionItem("tiktok_link_custom", "Thêm một liên kết", "🔗", ["#27272A", "#27272A"], "#FFFFFFE6", 20)
+const CUSTOM_OVERLAYS = [
+  makeOverlayCaption("tet_lixi_2027", "Tết lì xì tôi: 500k hay nhiều hơn?", "🧧🧧", ["#16657A", "#C62828"], "#FFFFFFE6", "seasonal", 0.01),
+  makeOverlayCaption("halloween_custom", "Halloween", "🎃", ["#5D2A0C", "#C85A17"], "#FFFFFFE6", "seasonal", 0.02),
+  makeOverlayCaption("noel_green_custom", "Giáng sinh an lành", "🕯️", ["#14532D", "#16A34A"], "#FFFFFFE6", "seasonal", 0.03),
+  makeOverlayCaption("noel_red_custom", "Giáng sinh an lành", "🎄", ["#991B1B", "#DC2626"], "#FFFFFFE6", "seasonal", 0.04),
+  makeOverlayCaption("hello_2027_gold", "Xin chào 2027!", "🥂", ["#FFE58F", "#F5B82E"], "#18181BE6", "seasonal", 0.05),
+  makeOverlayCaption("hello_2027_purple", "Xin chào 2027!", "🌠", ["#3B28CC", "#7C3AED"], "#FFFFFFE6", "seasonal", 0.06),
+  makeOverlayCaption("year_2027", "2027", "", ["#FB7185", "#EA580C"], "#FFFFFFE6", "decorative", 900),
+  makeOverlayCaption("zodiac_capricorn", "Mùa Ma Kết", "♑", ["#334155", "#475569"], "#FFFFFFE6", "decorative", 901),
+  makeOverlayCaption("breaking_news_custom", "Tin nóng", "📰", ["#EF4444", "#B91C1C"], "#FFFFFFE6", "decorative", 902),
+  makeOverlayCaption("quote_custom", "Trích dẫn", "❝", ["#F4F4F5", "#E4E4E7"], "#18181BE6", "decorative", 903),
+  makeOverlayCaption("review_custom", "Review", "⭐", ["#2C2C2E", "#2C2C2E"], "#FFFFFFE6", "decorative", 904),
+  makeOverlayCaption("tiktok_link_custom", "Thêm một liên kết", "🔗", ["#27272A", "#27272A"], "#FFFFFFE6", "decorative", 905)
 ];
 
-// 1. Bắt dữ liệu trả về của getFilters và getMomentOverlayData
-if (!isFirebase && isResponse) {
-  const body = $response.body || "";
-  const endpoint = reqUrl.includes("getFilters") ? "getFilters" : "getMomentOverlayData";
-  const preview = body.length > 6000 ? body.slice(0, 6000) + "...[truncated]" : body;
-  postDebug({ type: "api_res_v28", endpoint, length: body.length, preview }, () => $done({ body }));
-} else if (!isResponse) {
-  // 2. Chiều gửi Firebase
-  const headers = Object.assign({}, $request.headers);
-  for (const key of Object.keys(headers)) {
-    const lk = key.toLowerCase();
-    if (
-      lk === "if-none-match" ||
-      lk === "x-goog-if-none-match" ||
-      lk === "if-modified-since" ||
-      lk === "content-length"
-    ) {
-      delete headers[key];
-    }
-  }
-  $done({ headers });
-} else {
-  // 3. Chiều nhận Firebase: lọc ra đúng các khóa AI Filter / Photobooth vùng Mỹ
-  let body = $response.body || "";
-  let debugPayload = null;
+const PHOTOBOOTH_FRAMES = [
+  { id: "hpu2_red", name: "Photobooth HPU2 Đỏ" },
+  { id: "hpu2_pink", name: "Photobooth HPU2 Hồng" },
+  { id: "hpu2_single", name: "Khung HPU2 Đơn" },
+  { id: "tet_an_khang", name: "Tết An Khang Hoa" },
+  { id: "tet_ao_dai", name: "Sắc Son Áo Dài 4 Ô" },
+  { id: "tet_meo_dao", name: "Tết Mèo Hoa Đào" },
+  { id: "tet_meo_lixi", name: "Tết Mèo Đỏ Lì Xì" },
+  { id: "tet_mua_lan", name: "Tết Múa Lân 4 Ô" },
+  { id: "vang_trang_ngot_ngao", name: "Vầng Trăng Ngọt Ngào" },
+  { id: "noel_santa", name: "Noel Ho Ho Ho Santa" },
+  { id: "noel_cay_thong", name: "Noel Cây Thông" },
+  { id: "noel_candy", name: "Noel Kẹo Ngọt Candy" },
+  { id: "noel_gui_santa", name: "Noel Gửi Santa" },
+  { id: "noel_doodle", name: "Noel Doodle Cute" },
+  { id: "day_to_hong", name: "Dây Tơ Hồng Định Mệnh" },
+  { id: "khen_che", name: "Khen & Chê" },
+  { id: "melody_pink", name: "My Melody Nơ Hồng" }
+];
 
-  try {
-    const cfg = JSON.parse(body);
-    const entries = cfg && cfg.entries && typeof cfg.entries === "object" ? cfg.entries : null;
+try {
+  const json = JSON.parse(body);
 
-    if (entries) {
-      if (typeof entries.overlay_items === "string") {
-        try {
-          const sections = JSON.parse(entries.overlay_items);
-          if (Array.isArray(sections)) {
-            const dec = sections.find((s) => s && s.section === "Decorative" && Array.isArray(s.items));
-            if (dec) {
-              const cleanedOld = dec.items.map((it, idx) => {
-                const copy = Object.assign({}, it);
-                delete copy.daily_start_hour;
-                delete copy.daily_end_hour;
-                copy.sort_order = 21 + idx;
-                return copy;
-              });
-              dec.items = [...CAPTION_PRESETS, ...cleanedOld];
-              entries.overlay_items = JSON.stringify(sections);
-            }
-          }
-        } catch (e) {}
-      }
-
-      const usKeys = {};
-      const keywords = ["filter", "ai_", "_ai", "booth", "look", "gen_", "magic", "studio", "overlay", "caption", "feature_gates"];
-      for (const k of Object.keys(entries)) {
-        const lk = k.toLowerCase();
-        if (lk.includes("sentry") || lk.includes("appsflyer") || lk.startsWith("android_")) continue;
-        if (keywords.some((w) => lk.includes(w))) {
-          const v = entries[k];
-          usKeys[k] = typeof v === "string" && v.length > 500 ? v.slice(0, 500) + "..." : v;
-        }
-      }
-
-      body = JSON.stringify(cfg);
-      debugPayload = {
-        type: "firebase_us_v28",
-        totalKeys: Object.keys(entries).length,
-        usKeys
-      };
-    }
-  } catch (e) {
-    debugPayload = { type: "firebase_err_v28", err: String(e) };
+  // 1. Bơm 12 Chú thích vào getMomentOverlayData
+  if (reqUrl.includes("getMomentOverlayData") && json?.result?.data) {
+    const data = json.result.data;
+    if (!Array.isArray(data.overlays)) data.overlays = [];
+    const existingIds = new Set(data.overlays.map((o) => o && o.overlay_id));
+    const toAdd = CUSTOM_OVERLAYS.filter((o) => !existingIds.has(o.overlay_id));
+    data.overlays = [...toAdd, ...data.overlays];
+    body = JSON.stringify(json);
   }
 
-  postDebug(debugPayload, () => $done({ body }));
-}
+  // 2. Bơm 17 khung Photobooth PNG vào getFilters
+  else if (reqUrl.includes("getFilters") && json?.result?.data) {
+    const data = json.result.data;
+    if (!Array.isArray(data.filters)) data.filters = [];
+    const existingIds = new Set(data.filters.map((f) => f && (f.id || f.filter_id)));
+    const injected = PHOTOBOOTH_FRAMES
+      .filter((f) => !existingIds.has(f.id))
+      .map((f, idx) => {
+        const thumb = `${RENDER_BASE}/frames/${f.id}.png?thumb=1`;
+        const full = `${RENDER_BASE}/frames/${f.id}.png`;
+        return {
+          id: f.id,
+          filter_id: f.id,
+          name: f.name,
+          title: f.name,
+          prompt: `photobooth:${f.id}`,
+          icon_url: thumb,
+          thumbnail_url: thumb,
+          preview_url: full,
+          image_url: full,
+          frame_url: full,
+          status: "ready",
+          is_custom: true,
+          sort_order: idx + 1
+        };
+      });
+    data.filters = [...injected, ...data.filters];
+    body = JSON.stringify(json);
+  }
+
+  // 3. Dự phòng Firebase Remote Config
+  else if (reqUrl.includes("firebaseremoteconfig.googleapis.com") && json?.entries) {
+    json.entries.beta_features_enabled = "true";
+    json.entries.link_caption_link_enabled = "true";
+    json.entries.music_caption_enabled = "true";
+    json.entries.music_caption_song_preview_enabled = "true";
+    body = JSON.stringify(json);
+  }
+} catch (e) {}
+
+$done({ body });
