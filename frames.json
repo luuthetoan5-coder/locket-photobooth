@@ -1,0 +1,62 @@
+[
+  {
+    "category": "Giáng Sinh 🎄",
+    "items": [
+      {
+        "id": "noel_doodle",
+        "name": "Noel Doodle Cute",
+        "frame_url": "https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/frames/noel_doodle.png",
+        "slots": [
+          { "x": 0.08, "y": 0.14, "w": 0.40, "h": 0.36 },
+          { "x": 0.52, "y": 0.14, "w": 0.40, "h": 0.36 },
+          { "x": 0.08, "y": 0.54, "w": 0.40, "h": 0.36 },
+          { "x": 0.52, "y": 0.54, "w": 0.40, "h": 0.36 }
+        ]
+      }
+    ]
+  },
+  {
+    "category": "Ghép Đôi",
+    "items": [
+      {
+        "id": "day_to_hong",
+        "name": "Dây Tơ Hồng Định Mệnh",
+        "frame_url": "https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/frames/day_to_hong.png",
+        "slots": [
+          { "x": 0.06, "y": 0.18, "w": 0.42, "h": 0.64 },
+          { "x": 0.52, "y": 0.18, "w": 0.42, "h": 0.64 }
+        ]
+      }
+    ]
+  },
+  {
+    "category": "Trend",
+    "items": [
+      {
+        "id": "khen_che",
+        "name": "Khen & Chê",
+        "frame_url": "https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/frames/khen_che.png",
+        "slots": [
+          { "x": 0.50, "y": 0.00, "w": 0.50, "h": 0.50 },
+          { "x": 0.50, "y": 0.50, "w": 0.50, "h": 0.50 }
+        ]
+      }
+    ]
+  },
+  {
+    "category": "Khung 4 Ô",
+    "items": [
+      {
+        "id": "melody_pink",
+        "name": "My Melody Nơ Hồng",
+        "frame_url": "https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/frames/melody_pink.png",
+        "slots": [
+          { "x": 0.07, "y": 0.07, "w": 0.41, "h": 0.41 },
+          { "x": 0.52, "y": 0.07, "w": 0.41, "h": 0.41 },
+          { "x": 0.07, "y": 0.52, "w": 0.41, "h": 0.41 },
+          { "x": 0.52, "y": 0.52, "w": 0.41, "h": 0.41 }
+        ]
+      }
+    ]
+  }
+]
