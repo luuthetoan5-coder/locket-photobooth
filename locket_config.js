@@ -2,10 +2,6 @@ const RENDER_BASE = "https://locket-photobooth.onrender.com";
 const reqUrl = ($request && $request.url) || "";
 let body = ($response && $response.body) || "";
 
-const isGoldActive =
-  typeof $persistentStore !== "undefined" &&
-  $persistentStore.read("locket_gold_active") === "true";
-
 function makeOverlayCaption(id, text, emoji, colors, textColor, category, sortOrder) {
   const data = {
     background: { colors },
@@ -73,53 +69,64 @@ const PHOTOBOOTH_FILTERS = [
   makeLiveFilter("melody_pink", "My Melody", "#FF5C99")
 ];
 
-if (!isGoldActive) {
-  $done({ body });
-} else {
-  try {
-    const json = JSON.parse(body);
+const DEFAULT_SHEET_FILTERS = [
+  { title: { en: "Goofy" }, filter_ids: ["okay_wig", "influencer", "looks_maxxing", "toothless", "bye_brows"] },
+  { title: { en: "Looks" }, filter_ids: ["bowling_ball", "blonde_bleached", "beard", "bob_cut", "buns", "tatted", "mohawk", "braces"] },
+  { title: { en: "Celebrate" }, filter_ids: ["slimed", "princess", "disco_lights", "cash_money", "happy_birthday"] },
+  { title: { en: "Cute" }, filter_ids: ["cutesy", "sticker_face", "flower_crown", "love_bug"] }
+];
 
-    // 1. Bơm 12 Chú thích trực tiếp (tắt VPN là mất ngay)
-    if (reqUrl.includes("getMomentOverlayData") && json?.result?.data) {
-      const data = json.result.data;
-      if (!Array.isArray(data.overlays)) data.overlays = [];
-      const existingIds = new Set(data.overlays.map((o) => o && o.overlay_id));
-      data.overlays = [...CUSTOM_OVERLAYS.filter((o) => !existingIds.has(o.overlay_id)), ...data.overlays];
-      body = JSON.stringify(json);
+try {
+  const json = JSON.parse(body);
+
+  // 1. Bơm 12 Chú thích trực tiếp (tắt VPN là mất ngay)
+  if (reqUrl.includes("getMomentOverlayData") && json?.result?.data) {
+    const data = json.result.data;
+    if (!Array.isArray(data.overlays)) data.overlays = [];
+    const existingIds = new Set(data.overlays.map((o) => o && o.overlay_id));
+    data.overlays = [...CUSTOM_OVERLAYS.filter((o) => !existingIds.has(o.overlay_id)), ...data.overlays];
+    body = JSON.stringify(json);
+  }
+
+  // 2. Bơm 17 khung Photobooth trực tiếp vào getFilters (tắt VPN là mất ngay)
+  else if (reqUrl.includes("getFilters") && json?.result?.data) {
+    const data = json.result.data;
+    if (!Array.isArray(data.filters)) data.filters = [];
+    const existingIds = new Set(data.filters.map((f) => f && f.uid));
+    data.filters = [...PHOTOBOOTH_FILTERS.filter((f) => !existingIds.has(f.uid)), ...data.filters];
+    body = JSON.stringify(json);
+  }
+
+  // 3. Bật lại nút AI Filter trên mạng Việt Nam (không cần VPN Mỹ)
+  else if (reqUrl.includes("firebaseremoteconfig.googleapis.com") && json?.entries) {
+    const entries = json.entries;
+    let filterCfg = null;
+    if (typeof entries.camera_filter_config === "string") {
+      try { filterCfg = JSON.parse(entries.camera_filter_config); } catch (e) {}
     }
-
-    // 2. Bơm 17 khung Photobooth trực tiếp vào getFilters (tắt VPN là mất ngay)
-    else if (reqUrl.includes("getFilters") && json?.result?.data) {
-      const data = json.result.data;
-      if (!Array.isArray(data.filters)) data.filters = [];
-      const existingIds = new Set(data.filters.map((f) => f && f.uid));
-      data.filters = [...PHOTOBOOTH_FILTERS.filter((f) => !existingIds.has(f.uid)), ...data.filters];
-      body = JSON.stringify(json);
+    if (!filterCfg || typeof filterCfg !== "object") {
+      filterCfg = {
+        picker_filters: ["looks_maxxing", "giraffe", "blonde_bleached"],
+        remote_filters: [],
+        promo: { uid: "us_rollout", title: { en: "Add a Look" } },
+        sheet_filters: DEFAULT_SHEET_FILTERS
+      };
     }
-
-    // 3. Firebase chỉ bật công tắc cho phép hiển thị Custom Filter, KHÔNG lưu cứng 17 khung vào cache
-    else if (reqUrl.includes("firebaseremoteconfig.googleapis.com") && json?.entries) {
-      const entries = json.entries;
-      let filterCfg = null;
-      if (typeof entries.camera_filter_config === "string") {
-        try { filterCfg = JSON.parse(entries.camera_filter_config); } catch (e) {}
-      }
-      if (!filterCfg || typeof filterCfg !== "object") {
-        filterCfg = { picker_filters: [], remote_filters: [], sheet_filters: [] };
-      }
-      filterCfg.show_filter_button = true;
-      filterCfg.sheet_enabled = true;
-      filterCfg.allows_custom_filters = true;
-      entries.camera_filter_config = JSON.stringify(filterCfg);
-
-      entries.camera_styles_enabled = "true";
-      entries.beta_features_enabled = "true";
-      entries.link_caption_link_enabled = "true";
-      entries.music_caption_enabled = "true";
-      entries.music_caption_song_preview_enabled = "true";
-      body = JSON.stringify(json);
+    if (!Array.isArray(filterCfg.sheet_filters) || filterCfg.sheet_filters.length === 0) {
+      filterCfg.sheet_filters = DEFAULT_SHEET_FILTERS;
     }
-  } catch (e) {}
+    filterCfg.show_filter_button = true;
+    filterCfg.sheet_enabled = true;
+    filterCfg.allows_custom_filters = true;
+    entries.camera_filter_config = JSON.stringify(filterCfg);
 
-  $done({ body });
-}
+    entries.camera_styles_enabled = "true";
+    entries.beta_features_enabled = "true";
+    entries.link_caption_link_enabled = "true";
+    entries.music_caption_enabled = "true";
+    entries.music_caption_song_preview_enabled = "true";
+    body = JSON.stringify(json);
+  }
+} catch (e) {}
+
+$done({ body });
