@@ -95,7 +95,7 @@ try {
     body = JSON.stringify(json);
   }
 
-  // 2. Bơm 17 khung Photobooth + Mở khóa quay video 30s (đã tắt beta_features_enabled tránh treo video)
+  // 2. Firebase Remote Config: 17 khung Photobooth + Mở khóa quay video 30s trực tiếp không cần VPN Mỹ
   else if (reqUrl.includes("firebaseremoteconfig.googleapis.com") && json?.entries) {
     const entries = json.entries;
     let filterCfg = null;
@@ -134,14 +134,33 @@ try {
     entries.music_caption_enabled = "true";
     entries.music_caption_song_preview_enabled = "true";
 
-    // Mở khóa quay video 30 giây trên mạng Việt Nam
+    // Mở khóa quay video 30 giây (cả đơn vị giây lẫn mili-giây)
     entries.max_video_duration = "30";
+    entries.max_video_duration_seconds = "30";
+    entries.max_video_duration_sec = "30";
+    entries.max_video_duration_ms = "30000";
     entries.gold_max_video_duration = "30";
+    entries.gold_max_video_duration_seconds = "30";
+    entries.gold_max_video_duration_ms = "30000";
     entries.video_max_duration = "30";
+    entries.video_max_duration_seconds = "30";
+    entries.video_max_duration_ms = "30000";
     entries.max_video_length = "30";
+    entries.max_recording_duration = "30";
     entries.video_duration_limit = "30";
     entries.gold_video_duration = "30";
     entries.long_video_enabled = "true";
+
+    // Nếu Firebase trả về object camera_config / video_config có chứa giới hạn 5s -> ép lên 30s
+    for (const key of Object.keys(entries)) {
+      if (typeof entries[key] === "string" && /video|duration|record|camera/i.test(key) && key !== "camera_filter_config") {
+        if (entries[key] === "5" || entries[key] === "3" || entries[key] === "10" || entries[key] === "15") {
+          entries[key] = "30";
+        } else if (entries[key] === "5000" || entries[key] === "3000" || entries[key] === "10000" || entries[key] === "15000") {
+          entries[key] = "30000";
+        }
+      }
+    }
 
     body = JSON.stringify(json);
   }
