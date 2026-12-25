@@ -95,7 +95,7 @@ try {
     body = JSON.stringify(json);
   }
 
-  // 2. Bơm 17 khung Photobooth + bật mở bảng lớn & cho phép chọn khung (prompt: "backend")
+  // 2. Bơm 17 khung Photobooth + Mở khóa quay video 30s (đã tắt beta_features_enabled tránh treo video)
   else if (reqUrl.includes("firebaseremoteconfig.googleapis.com") && json?.entries) {
     const entries = json.entries;
     let filterCfg = null;
@@ -130,10 +130,19 @@ try {
 
     entries.camera_filter_config = JSON.stringify(filterCfg);
     entries.camera_styles_enabled = "true";
-    entries.beta_features_enabled = "true";
     entries.link_caption_link_enabled = "true";
     entries.music_caption_enabled = "true";
     entries.music_caption_song_preview_enabled = "true";
+
+    // Mở khóa quay video 30 giây trên mạng Việt Nam
+    entries.max_video_duration = "30";
+    entries.gold_max_video_duration = "30";
+    entries.video_max_duration = "30";
+    entries.max_video_length = "30";
+    entries.video_duration_limit = "30";
+    entries.gold_video_duration = "30";
+    entries.long_video_enabled = "true";
+
     body = JSON.stringify(json);
   }
 } catch (e) {}
