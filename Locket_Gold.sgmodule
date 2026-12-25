@@ -1,6 +1,6 @@
 #!name=Locket Gold, Photobooth & Captions (Bản riêng)
 #!desc=100% độc lập trên GitHub & Render cá nhân: Locket Gold, 18 khung Photobooth & Full Chú thích.
-#!version=4.0.0
+#!version=4.3.0
 #!system=ios
 
 [General]
@@ -15,16 +15,16 @@ enable = true
 hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunctions.net, firebaseremoteconfig.googleapis.com, api.revenuecat.com, api.rc-backup.com
 
 [Script]
-# --- 1. Bơm 12 Chú thích (getMomentOverlayData) & 18 khung Photobooth (getFilters) ---
-My_Locket_Overlays_Filters = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/(getFilters|getMomentOverlayData)(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=4.0, requires-body=1, max-size=-1, timeout=20
+# --- 1. Bơm 12 Chú thích (getMomentOverlayData) & 17 khung Photobooth (getFilters) ---
+My_Locket_Overlays_Filters = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/(getFilters|getMomentOverlayData)(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=4.3, requires-body=1, max-size=-1, timeout=20
 
-# --- 2. Firebase Remote Config (Bơm 17 khung Photobooth + Mở AI Filter mạng VN) ---
-My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=4.0, requires-body=1, max-size=-1, timeout=20
+# --- 2. Firebase Remote Config (Mở nút Custom Filter, không lưu cứng khung vào cache) ---
+My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=4.3, requires-body=1, max-size=-1, timeout=20
 
 # --- 3. Locket Gold đa server ---
-My_Locket_RC_Hdr = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=3.0, timeout=30
-My_Locket_RC_Main = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=3.0, requires-body=1, max-size=-1, timeout=60
-My_Locket_RC_Bak = type=http-response, pattern=^https:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=3.0, requires-body=1, max-size=-1, timeout=60
+My_Locket_RC_Hdr = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, timeout=30
+My_Locket_RC_Main = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, requires-body=1, max-size=-1, timeout=60
+My_Locket_RC_Bak = type=http-response, pattern=^https:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, requires-body=1, max-size=-1, timeout=60
 
 # --- 4. Custom Caption khi đăng ảnh ---
 My_Locket_Moment = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/postMomentV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js?v=3.0, requires-body=1, max-size=-1, timeout=25
