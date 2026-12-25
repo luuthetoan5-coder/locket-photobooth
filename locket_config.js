@@ -40,7 +40,7 @@ function makeRemoteFilter(uid, name, color) {
   return {
     uid,
     name,
-    prompt: `photobooth:${uid}`,
+    prompt: "backend",
     style: "cutout",
     colors: [color || "#18181B"],
     icon: { url: `${RENDER_BASE}/frames/${uid}.png?thumb=1` },
@@ -95,7 +95,7 @@ try {
     body = JSON.stringify(json);
   }
 
-  // 2. Bơm 17 khung Photobooth + bật mở bảng đầy đủ ngay khi bấm nút AI Filter
+  // 2. Bơm 17 khung Photobooth + bật mở bảng lớn & cho phép chọn khung (prompt: "backend")
   else if (reqUrl.includes("firebaseremoteconfig.googleapis.com") && json?.entries) {
     const entries = json.entries;
     let filterCfg = null;
@@ -126,6 +126,7 @@ try {
     filterCfg.show_filter_button = true;
     filterCfg.sheet_enabled = true;
     filterCfg.open_sheet_immediately = true;
+    filterCfg.allows_custom_filters = true;
 
     entries.camera_filter_config = JSON.stringify(filterCfg);
     entries.camera_styles_enabled = "true";
