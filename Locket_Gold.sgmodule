@@ -1,6 +1,6 @@
 #!name=Locket Gold, Photobooth & Captions (Bản riêng)
-#!desc=100% độc lập trên GitHub & Render cá nhân: Locket Gold, 18 khung Photobooth & Full Chú thích.
-#!version=4.9.0
+#!desc=Locket Gold, 18 khung Photobooth, 12 Chú thích mới & Quay 30s (tách luồng riêng cho Locket).
+#!version=5.0.0
 #!system=ios
 
 [General]
@@ -16,10 +16,10 @@ hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunction
 
 [Script]
 # --- 1. Bơm 12 Chú thích (getMomentOverlayData) ---
-My_Locket_Overlays_Filters = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/(getFilters|getMomentOverlayData)(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=4.9, requires-body=1, max-size=-1, timeout=20
+My_Locket_Overlays_Filters = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/(getFilters|getMomentOverlayData)(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=5.0, requires-body=1, max-size=-1, timeout=20
 
-# --- 2. Firebase Remote Config (17 khung Photobooth + Log dò khóa video 30s) ---
-My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=4.9, requires-body=1, max-size=-1, timeout=20
+# --- 2. Firebase Remote Config (17 khung Photobooth) ---
+My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=5.0, requires-body=1, max-size=-1, timeout=20
 
 # --- 3. Locket Gold đa server ---
 My_Locket_RC_Hdr = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, timeout=30
@@ -55,14 +55,21 @@ My_Locket_PB_Res = type=http-response, pattern=^https?:\/\/(us-central1-locket-4
 ^https:\/\/api\.locketcamera\.com\/media\/pb-result\/([a-f0-9]{32}\.jpg(?:\?[^\s#]*)?)$ https://locket-photobooth.onrender.com/pb-result/$1 302
 
 [Rule]
+# Chặn UDP cho Locket để ép đi qua MITM
+AND,((DOMAIN,api.locketcamera.com), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,api.revenuecat.com), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,api.rc-backup.com), (PROTOCOL,UDP)),REJECT
+
+# Chỉ tách riêng Locket đi node Mỹ để mở quay 30s
+DOMAIN,api.locketcamera.com,PROXY
+DOMAIN,firebaseremoteconfig.googleapis.com,PROXY
+
+# Render cá nhân và đăng nhập Apple/Google đi thẳng mạng VN
 DOMAIN,locket-photobooth.onrender.com,DIRECT
 DOMAIN,appleid.apple.com,DIRECT
 DOMAIN,accounts.google.com,DIRECT
 DOMAIN,oauth2.googleapis.com,DIRECT
 DOMAIN,identitytoolkit.googleapis.com,DIRECT
 DOMAIN,securetoken.googleapis.com,DIRECT
-AND,((DOMAIN,api.locketcamera.com), (PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net), (PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,api.revenuecat.com), (PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,api.rc-backup.com), (PROTOCOL,UDP)),REJECT
