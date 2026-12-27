@@ -1,6 +1,6 @@
-#!name=Locket Gold, AI Filter, Photobooth & Captions
-#!desc=Locket Gold, quay/up video 60s, AI Filter, full bộ Caption & 17 khung Photobooth (chạy độc lập mạng VN, không cần node Mỹ).
-#!version=6.1.2
+#!name=Locket Gold, Photobooth & Captions
+#!desc=Locket Gold, quay/up video 60s, full bộ Caption & 17 khung Photobooth (tự chủ trên Render cá nhân, mạng VN).
+#!version=6.1.3
 #!system=ios
 
 [General]
@@ -17,9 +17,9 @@ enable = true
 hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunctions.net, firebaseremoteconfig.googleapis.com, api.revenuecat.com, api.rc-backup.com
 
 [Script]
-# --- 1. Locket Gold, Video 60s, AI Filter, Full Captions & Photobooth ---
-My_Locket_Cfg_Req = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.12, timeout=60
-My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.12, requires-body=1, max-size=-1, timeout=60
+# --- 1. Locket Gold, Video 60s, Captions & 17 khung Photobooth ---
+My_Locket_Cfg_Req = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.13, timeout=60
+My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.13, requires-body=1, max-size=-1, timeout=60
 
 # --- 2. Mở khóa Locket Gold đa server ---
 My_Locket_RC_Hdr = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, timeout=60
@@ -29,9 +29,8 @@ My_Locket_RC_Bak = type=http-response, pattern=^https:\/\/api\.rc-backup\.com\/.
 # --- 3. Custom Caption khi đăng ảnh ---
 My_Locket_Moment = type=http-request, pattern=^https:\/\/(api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/postMomentV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js?v=3.0, requires-body=1, max-size=-1, timeout=30
 
-# --- 4. Ghép ảnh Photobooth về Render cá nhân ---
-My_Locket_PB_Req = type=http-request, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=3.0, requires-body=1, max-size=-1, timeout=60
-My_Locket_PB_Res = type=http-response, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=3.0, requires-body=1, max-size=-1, timeout=60
+# --- 4. Ghép ảnh Photobooth về Render cá nhân (chỉ pha http-request) ---
+My_Locket_PB_Req = type=http-request, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=3.1, requires-body=1, max-size=-1, timeout=60
 
 [Header Rewrite]
 ^https?:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del X-RevenueCat-ETag
@@ -65,9 +64,8 @@ AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api.revenuecat.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api.rc-backup.com), (PROTOCOL,UDP)),REJECT
 
-# Render cá nhân, icon AI & đăng nhập đi thẳng mạng VN
+# Render cá nhân & đăng nhập đi thẳng mạng VN
 DOMAIN,locket-photobooth.onrender.com,DIRECT
-DOMAIN,chunn-suite.leo-vance-lab10.workers.dev,DIRECT
 DOMAIN,appleid.apple.com,DIRECT
 DOMAIN,accounts.google.com,DIRECT
 DOMAIN,oauth2.googleapis.com,DIRECT
