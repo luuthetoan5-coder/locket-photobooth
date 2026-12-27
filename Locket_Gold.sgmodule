@@ -1,6 +1,6 @@
 #!name=Locket Gold, AI Filter, Photobooth & Captions
 #!desc=Locket Gold, quay/up video 60s, AI Filter, full bộ Caption & 17 khung Photobooth (chạy độc lập mạng VN, không cần node Mỹ).
-#!version=6.1.1
+#!version=6.1.2
 #!system=ios
 
 [General]
@@ -18,8 +18,8 @@ hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunction
 
 [Script]
 # --- 1. Locket Gold, Video 60s, AI Filter, Full Captions & Photobooth ---
-My_Locket_Cfg_Req = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.11, timeout=60
-My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.11, requires-body=1, max-size=-1, timeout=60
+My_Locket_Cfg_Req = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.12, timeout=60
+My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.12, requires-body=1, max-size=-1, timeout=60
 
 # --- 2. Mở khóa Locket Gold đa server ---
 My_Locket_RC_Hdr = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, timeout=60
