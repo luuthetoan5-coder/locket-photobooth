@@ -1,6 +1,6 @@
-#!name=Locket Gold, Photobooth & Captions (Bản riêng)
-#!desc=Locket Gold, 18 khung Photobooth, 12 Chú thích mới & Quay 30s (tách luồng riêng cho Locket).
-#!version=5.0.0
+#!name=Locket Gold, Photobooth & Captions
+#!desc=Locket Gold, quay/up video 60s, full bộ Caption & 17 khung Photobooth (chạy độc lập mạng VN, không cần node Mỹ).
+#!version=6.0.0
 #!system=ios
 
 [General]
@@ -9,27 +9,27 @@ bypass-system = true
 dns-server = 1.1.1.1, 8.8.8.8, 1.0.0.1, 8.8.4.4
 udp-policy-not-supported-behaviour = DIRECT
 force-http-engine-hosts = %APPEND% api.locketcamera.com:443, us-central1-locket-4252a.cloudfunctions.net:443, firebaseremoteconfig.googleapis.com:443, api.revenuecat.com:443, api.rc-backup.com:443
+skip-proxy = %APPEND% 127.0.0.1, localhost, *.local, *.lan, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 17.0.0.0/8, captive.apple.com
+tun-excluded-routes = %APPEND% 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255/32
 
 [MITM]
 enable = true
 hostname = %APPEND% api.locketcamera.com, us-central1-locket-4252a.cloudfunctions.net, firebaseremoteconfig.googleapis.com, api.revenuecat.com, api.rc-backup.com
 
 [Script]
-# --- 1. Bơm 12 Chú thích (getMomentOverlayData) ---
-My_Locket_Overlays_Filters = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/(getFilters|getMomentOverlayData)(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=5.0, requires-body=1, max-size=-1, timeout=20
+# --- 1. Locket Gold, Video 60s, Full Captions & Photobooth (Firebase Remote Config) ---
+My_Locket_Cfg_Req = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.0, timeout=60
+My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=6.0, requires-body=1, max-size=-1, timeout=60
 
-# --- 2. Firebase Remote Config (17 khung Photobooth) ---
-My_Locket_Cfg_Res = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.*, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_config.js?v=5.0, requires-body=1, max-size=-1, timeout=20
-
-# --- 3. Locket Gold đa server ---
-My_Locket_RC_Hdr = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, timeout=30
+# --- 2. Mở khóa Locket Gold đa server ---
+My_Locket_RC_Hdr = type=http-request, pattern=^https:\/\/api\.(revenuecat|rc-backup)\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, timeout=60
 My_Locket_RC_Main = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, requires-body=1, max-size=-1, timeout=60
 My_Locket_RC_Bak = type=http-response, pattern=^https:\/\/api\.rc-backup\.com\/.+\/(receipts$|subscribers\/[^/]+$), script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/revenuecat_multi.js?v=4.3, requires-body=1, max-size=-1, timeout=60
 
-# --- 4. Custom Caption khi đăng ảnh ---
-My_Locket_Moment = type=http-request, pattern=^https:\/\/api\.locketcamera\.com\/postMomentV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js?v=3.0, requires-body=1, max-size=-1, timeout=25
+# --- 3. Custom Caption khi đăng ảnh ---
+My_Locket_Moment = type=http-request, pattern=^https:\/\/(api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/postMomentV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js?v=3.0, requires-body=1, max-size=-1, timeout=30
 
-# --- 5. Ghép ảnh Photobooth về Render cá nhân ---
+# --- 4. Ghép ảnh Photobooth về Render cá nhân ---
 My_Locket_PB_Req = type=http-request, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=3.0, requires-body=1, max-size=-1, timeout=60
 My_Locket_PB_Res = type=http-response, pattern=^https?:\/\/(us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=3.0, requires-body=1, max-size=-1, timeout=60
 
@@ -55,6 +55,9 @@ My_Locket_PB_Res = type=http-response, pattern=^https?:\/\/(us-central1-locket-4
 ^https:\/\/api\.locketcamera\.com\/media\/pb-result\/([a-f0-9]{32}\.jpg(?:\?[^\s#]*)?)$ https://locket-photobooth.onrender.com/pb-result/$1 302
 
 [Rule]
+# Chặn Realtime để ép Locket gọi Firebase Remote Config chuẩn (bắt buộc)
+DOMAIN,firebaseremoteconfigrealtime.googleapis.com,REJECT
+
 # Chặn UDP cho Locket để ép đi qua MITM
 AND,((DOMAIN,api.locketcamera.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net), (PROTOCOL,UDP)),REJECT
@@ -62,14 +65,11 @@ AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api.revenuecat.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api.rc-backup.com), (PROTOCOL,UDP)),REJECT
 
-# Chỉ tách riêng Locket đi node Mỹ để mở quay 30s
-DOMAIN,api.locketcamera.com,PROXY
-DOMAIN,firebaseremoteconfig.googleapis.com,PROXY
-
-# Render cá nhân và đăng nhập Apple/Google đi thẳng mạng VN
+# Render cá nhân & đăng nhập đi thẳng mạng VN
 DOMAIN,locket-photobooth.onrender.com,DIRECT
 DOMAIN,appleid.apple.com,DIRECT
 DOMAIN,accounts.google.com,DIRECT
 DOMAIN,oauth2.googleapis.com,DIRECT
 DOMAIN,identitytoolkit.googleapis.com,DIRECT
 DOMAIN,securetoken.googleapis.com,DIRECT
+GEOIP,VN,DIRECT
