@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>PayloadContent</key>
+    <array>
+        <dict>
+            <key>DNSSettings</key>
+            <dict>
+                <key>DNSProtocol</key>
+                <string>HTTPS</string>
+                <key>ServerURL</key>
+                <string>https://dns.nextdns.io/b5e595</string>
+            </dict>
+            <key>PayloadDescription</key>
+            <string>Chặn RevenueCat để giữ Locket Gold khi tắt VPN</string>
+            <key>PayloadDisplayName</key>
+            <string>Locket Anti-Revoke DNS</string>
+            <key>PayloadIdentifier</key>
+            <string>com.locket.antirevoke.dns</string>
+            <key>PayloadType</key>
+            <string>com.apple.dnsSettings.managed</string>
+            <key>PayloadUUID</key>
+            <string>A1B2C3D4-E5F6-47A8-B9C0-1234567890AB</string>
+            <key>PayloadVersion</key>
+            <integer>1</integer>
+        </dict>
+    </array>
+    <key>PayloadDescription</key>
+    <string>Cấu hình DNS chống thu hồi Locket Gold khi tắt Shadowrocket.</string>
+    <key>PayloadDisplayName</key>
+    <string>Locket Anti-Revoke DNS</string>
+    <key>PayloadIdentifier</key>
+    <string>com.locket.antirevoke.profile</string>
+    <key>PayloadType</key>
+    <string>Configuration</string>
+    <key>PayloadUUID</key>
+    <string>F1E2D3C4-B5A6-4987-8765-4321098765FE</string>
+    <key>PayloadVersion</key>
+    <integer>1</integer>
+</dict>
+</plist>
