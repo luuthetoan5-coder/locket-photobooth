@@ -1,5 +1,5 @@
 /***********************************************
-> Locket Gold, AI Filter, Photobooth & Captions (v6.1.1)
+> Locket Gold, AI Filter, Photobooth & Captions (v6.1.2)
 > Chạy độc lập mạng VN — không cần node Mỹ.
 ***********************************************/
 
@@ -25,18 +25,21 @@ function mergeJsonEntry(existingStr, patchObj) {
 function mergeItems(existing, additions) {
   var merged = [];
   var indexes = Object.create(null);
-  (Array.isArray(existing) ? existing : []).concat(additions).forEach(function (item) {
-    var id = item && typeof item === "object" ? (item.uid || item.id) : item;
+  var listA = Array.isArray(existing) ? existing : [];
+  var listB = Array.isArray(additions) ? additions : [];
+  listA.concat(listB).forEach(function (item) {
+    if (item === undefined || item === null) return;
+    var id = (typeof item === "object") ? (item.uid || item.id) : item;
     var key = typeof id + ":" + (id == null ? JSON.stringify(item) : String(id));
     if (Object.prototype.hasOwnProperty.call(indexes, key)) {
       var prior = merged[indexes[key]];
-      if (prior && item && Array.isArray(prior.filter_ids) && Array.isArray(item.filter_ids)) {
+      if (prior && typeof prior === "object" && typeof item === "object" && Array.isArray(prior.filter_ids) && Array.isArray(item.filter_ids)) {
         merged[indexes[key]] = Object.assign({}, prior, { filter_ids: mergeItems(prior.filter_ids, item.filter_ids) });
       }
       return;
     }
     indexes[key] = merged.length;
-    if (item && typeof item === "object" && Array.isArray(item.filter_ids)) {
+    if (typeof item === "object" && Array.isArray(item.filter_ids)) {
       item = Object.assign({}, item, { filter_ids: mergeItems(item.filter_ids, []) });
     }
     merged.push(item);
@@ -702,7 +705,7 @@ var OVERLAY_ITEMS = [
 
   obj.state = "UPDATE";
   var origTplVer = Number(obj.templateVersion || 0) || 0;
-  obj.templateVersion = String(Math.max(origTplVer + 1, 9009000000001));
+  obj.templateVersion = String(Math.max(origTplVer + 1, 9009200000001));
 
   var gatesPatch = {
     streak_recovery: "enabled", streakRecovery: "enabled",
@@ -754,6 +757,7 @@ var OVERLAY_ITEMS = [
     moment_effects: "enabled", momentEffects: "enabled",
     moment_reactions_effects: "enabled", momentReactionsEffects: "enabled",
     view_all_history: "enabled", viewAllHistory: "enabled",
+    past_moments: "enabled", pastMoments: "enabled",
     all_access: "enabled", allAccess: "enabled",
     gold_entitlement: "enabled", goldEntitlement: "enabled",
     calendar_rewind: "enabled", calendarRewind: "enabled",
@@ -933,7 +937,7 @@ var OVERLAY_ITEMS = [
     delete h["if-none-match"];
     delete h["Last-Modified"];
     delete h["last-modified"];
-    h["etag"] = '"my-locket-611-' + obj.templateVersion + '-' + out.body.length.toString(16) + '"';
+    h["etag"] = '"my-locket-612-' + obj.templateVersion + '-' + out.body.length.toString(16) + '"';
     out.headers = h;
   } catch (e) {}
 
