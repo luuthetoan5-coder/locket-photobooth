@@ -1,11 +1,9 @@
 /***********************************************
-> Locket Gold, AI Filter, Photobooth & Captions (v6.1.2)
-> Chạy độc lập mạng VN — không cần node Mỹ.
+> Locket Gold, Photobooth & Captions (v6.1.3)
+> Độc lập trên Render cá nhân — không trỏ server ngoài.
 ***********************************************/
 
 var RENDER_BASE = "https://locket-photobooth.onrender.com";
-var AI_ICON_BASE = "https://chunn-suite.leo-vance-lab10.workers.dev";
-var AI_ASSET_VERSION = "2.2.73";
 
 function parseJsonSafe(str) {
   if (!str || typeof str !== "string") return null;
@@ -74,139 +72,6 @@ var MY_PB_GROUPS = [
   { id: "group_pb_trend", title: { vi: "Ghép Đôi & Trend ✨", en: "Couple & Trend ✨" }, filter_ids: ["day_to_hong", "khen_che", "melody_pink"] }
 ];
 
-var PB_THUMB_AI_IDS = {
-  ai_lop_truong: 1, ai_shipper_cam: 1, ai_bac_si: 1, ai_phi_cong: 1, ai_dau_bep: 1, ai_chu_tich: 1, ai_giai_bai_tap: 1,
-  ai_viet_phuc: 1, ai_co_trang: 1, ai_phi_hanh_gia: 1, ai_cuoi_han: 1, ai_em_be_5t: 1, ai_om_meo: 1,
-  ai_anh_the_han: 1, ai_tuyet_seoul: 1, ai_hoi_an: 1, ai_ghibli: 1, ai_cyberpunk: 1,
-  ai_season_snow: 1, ai_season_rain: 1, ai_season_autumn: 1, ai_season_storm: 1,
-  ai_season_sunny: 1, ai_season_sunrise: 1, ai_season_sunset: 1, ai_season_rainbow: 1,
-  ai_tiktok_lego: 1, ai_tiktok_3d_cartoon: 1, ai_tiktok_polaroid_hang: 1, ai_tiktok_ria_mep: 1,
-  ai_tiktok_mat_na: 1, ai_tiktok_newyear_2027: 1, ai_outfit_hot_rac: 1, ai_outfit_bo_cam: 1
-};
-
-var AI_ITEMS = [
-  ["ai_idol_domixi", "Độ Mixi", ["#334155", "#E2E8F0"]],
-  ["ai_idol_jack", "Jack - J97", ["#EF4444", "#FEE2E2"]],
-  ["ai_idol_sontung", "Sơn Tùng M-TP", ["#F59E0B", "#FEF3C7"]],
-  ["ai_idol_atus", "Anh Tú Atus", ["#38BDF8", "#E0F2FE"]],
-  ["ai_idol_lyly", "LyLy", ["#F472B6", "#FCE7F3"]],
-  ["ai_idol_phuongly", "Phương Ly", ["#FB7185", "#FFE4E6"]],
-  ["ai_idol_tlinh", "tlinh", ["#C084FC", "#F3E8FF"]],
-  ["ai_idol_hieuthuhai", "HIEUTHUHAI", ["#0EA5E9", "#E0F2FE"]],
-  ["ai_idol_quanghung", "Quang Hùng MasterD", ["#FBBF24", "#FEF3C7"]],
-  ["ai_idol_rhyder", "RHYDER", ["#6366F1", "#E0E7FF"]],
-  ["ai_idol_denvau", "Đen Vâu", ["#78716C", "#E7E5E4"]],
-  ["ai_idol_gdragon", "G-Dragon", ["#EF4444", "#FEE2E2"]],
-  ["ai_idol_lisa", "Lisa (BLACKPINK)", ["#EC4899", "#FCE7F3"]],
-  ["ai_idol_jennie", "Jennie (BLACKPINK)", ["#F43F5E", "#FFE4E6"]],
-  ["ai_idol_rose", "Rosé (BLACKPINK)", ["#FB7185", "#FCE7F3"]],
-  ["ai_idol_messi", "Lionel Messi", ["#38BDF8", "#E0F2FE"]],
-  ["ai_idol_ronaldo", "Cristiano Ronaldo", ["#F59E0B", "#FEF3C7"]],
-  ["ai_idol_neymar", "Neymar Jr", ["#EAB308", "#FEF9C3"]],
-  ["ai_idol_eimi_fukada", "Eimi Fukada", ["#D6AC77", "#F6E8D7"]],
-  ["ai_idol_shigeo_tokuda", "Shigeo Tokuda", ["#D6AC77", "#F6E8D7"]],
-  ["ai_idol_isaac", "Isaac", ["#D6AC77", "#F6E8D7"]],
-  ["ai_idol_bich_phuong", "Bích Phương", ["#D6AC77", "#F6E8D7"]],
-  ["ai_idol_amee", "AMEE", ["#D6AC77", "#F6E8D7"]],
-  ["ai_idol_truong_giang", "Trường Giang", ["#D6AC77", "#F6E8D7"]],
-  ["ai_idol_sora_aoi", "Sora Aoi", ["#D6AC77", "#F6E8D7"]],
-  ["ai_idol_yui_hatano", "Yui Hatano", ["#D6AC77", "#F6E8D7"]],
-  ["ai_idol_do_kyung_soo", "Do Kyung Soo", ["#6366F1", "#E0E7FF"]],
-  ["ai_idol_wren_evans", "Wren Evans", ["#EF4444", "#CBD5E1"]],
-  ["ai_idol_duong_domic", "Dương Domic", ["#2563EB", "#93C5FD"]],
-  ["ai_idol_faker", "Faker", ["#FACC15", "#0F172A"]],
-  ["ai_idol_soobin", "SOOBIN", ["#F8FAFC", "#CBD5E1"]],
-  ["ai_idol_billie_eilish", "Billie Eilish", ["#F9CE67", "#E7E5E4"]],
-  ["ai_idol_justin_bieber", "Justin Bieber", ["#F9CE67", "#E7E5E4"]],
-  ["ai_idol_taylor_swift", "Taylor Swift", ["#F9CE67", "#E7E5E4"]],
-  ["ai_idol_lamine_yamal", "Lamine Yamal", ["#F9CE67", "#E7E5E4"]],
-  ["ai_idol_wonyoung", "Wonyoung (IVE)", ["#F9CE67", "#E7E5E4"]],
-  ["ai_idol_cha_eunwoo", "Cha Eun-woo", ["#F9CE67", "#E7E5E4"]],
-  ["ai_idol_taehyung", "V (Taehyung)", ["#F9CE67", "#E7E5E4"]],
-  ["ai_idol_jungkook", "Jungkook (BTS)", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_bayern", "Bayern Munich", ["#DC052D", "#F87171"]],
-  ["ai_jersey_vietnam", "Đội Tuyển Việt Nam", ["#DA251D", "#FFCD00"]],
-  ["ai_jersey_liverpool", "Liverpool", ["#C0392B", "#E74C3C"]],
-  ["ai_jersey_mancity", "Manchester City", ["#3498DB", "#5DADE2"]],
-  ["ai_jersey_manutd", "Manchester United", ["#C0392B", "#E74C3C"]],
-  ["ai_jersey_realmadrid", "Real Madrid", ["#FACC15", "#FEF08A"]],
-  ["ai_jersey_portugal", "Bồ Đào Nha", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_argentina", "Argentina", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_alnassr", "Al Nassr", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_intermiami", "Inter Miami", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_juventus", "Juventus", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_psg", "PSG · Phở Sài Gòn", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_tottenham", "Tottenham", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_chelsea", "Chelsea · Chè Xanh", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_arsenal", "Arsenal · Phấn Đào", ["#F9CE67", "#E7E5E4"]],
-  ["ai_jersey_barcelona", "Barcelona · Bà Xã", ["#F9CE67", "#E7E5E4"]],
-  ["ai_grab", "Tài Xế Grab", ["#00B14F", "#DCFCE7"]],
-  ["ai_be", "Tài Xế Be", ["#FACC15", "#FEF9C3"]],
-  ["ai_xanhsm", "Tài Xế Xanh SM", ["#06B6D4", "#CFFAFE"]],
-  ["ai_sansale", "Chiến Thần Săn Sale", ["#F97316", "#FFEDD5"]],
-  ["ai_barista", "Barista Hệ Chill", ["#10B981", "#D1FAE5"]],
-  ["ai_it_pro", "Thần Đồng IT", ["#6366F1", "#E0E7FF"]],
-  ["ai_idol_live", "Idol Triệu View", ["#EC4899", "#FCE7F3"]],
-  ["ai_congchua", "Công Chúa Phòng Trọ", ["#F472B6", "#FDF2F8"]],
-  ["ai_hoangtu", "Hoàng Tử Kí Túc Xá", ["#F59E0B", "#FEF3C7"]],
-  ["ai_dapan", "Đáp Án Trắc Nghiệm", ["#22C55E", "#DCFCE7"]],
-  ["ai_xemque", "Xem Quẻ Hôm Nay", ["#EF4444", "#FEE2E2"]],
-  ["ai_new_film_flash", "Film Flash 1999", ["#D6AC77", "#F6E8D7"]],
-  ["ai_new_studio_clean", "Studio Tự Nhiên", ["#D6AC77", "#F6E8D7"]],
-  ["ai_new_polaroid_memory", "Kỷ Niệm Polaroid", ["#D6AC77", "#F6E8D7"]],
-  ["ai_new_tet_ao_dai", "Áo Dài Du Xuân", ["#D6AC77", "#F6E8D7"]],
-  ["ai_new_graduation", "Ngày Tốt Nghiệp", ["#D6AC77", "#F6E8D7"]],
-  ["ai_new_toy_box", "Figure Hộp Đồ Chơi", ["#D6AC77", "#F6E8D7"]],
-  ["ai_new_desk_figure", "Figure Để Bàn", ["#D6AC77", "#F6E8D7"]],
-  ["ai_new_plush_self", "Phiên Bản Thú Bông", ["#D6AC77", "#F6E8D7"]],
-  ["ai_new_clay_avatar", "Chân Dung Đất Sét", ["#D6AC77", "#F6E8D7"]],
-  ["ai_lop_truong", "Lốp Trưởng 🛞", ["#FACC15", "#1F2937"]],
-  ["ai_shipper_cam", "Shipper Cam 🧡", ["#F97316", "#FFEDD5"]],
-  ["ai_bac_si", "Bác Sĩ K-Drama", ["#0EA5E9", "#E0F2FE"]],
-  ["ai_phi_cong", "Cơ Trưởng Hàng Không", ["#1E3A8A", "#FEF08A"]],
-  ["ai_dau_bep", "Đầu Bếp 5 Sao", ["#DC2626", "#FEE2E2"]],
-  ["ai_chu_tich", "Chủ Tịch CEO", ["#27272A", "#FACC15"]],
-  ["ai_giai_bai_tap", "Giải Bài Tập 📚", ["#4F46E5", "#E0E7FF"]],
-  ["ai_viet_phuc", "Việt Phục Nhật Bình", ["#B91C1C", "#FDE68A"]],
-  ["ai_co_trang", "Cổ Trang Tiên Hiệp", ["#0D9488", "#CCFBF1"]],
-  ["ai_phi_hanh_gia", "Phi Hành Gia", ["#581C87", "#38BDF8"]],
-  ["ai_cuoi_han", "Ảnh Cưới Studio Hàn", ["#F472B6", "#FCE7F3"]],
-  ["ai_em_be_5t", "Em Bé 5 Tuổi", ["#FB923C", "#F472B6"]],
-  ["ai_om_meo", "Ôm Mèo Anh Lông Ngắn", ["#A8A29E", "#F5F5F4"]],
-  ["ai_anh_the_han", "Ảnh Thẻ Hàn Quốc", ["#38BDF8", "#DBEAFE"]],
-  ["ai_tuyet_seoul", "Tuyết Đầu Mùa Seoul", ["#60A5FA", "#3730A3"]],
-  ["ai_hoi_an", "Đêm Đèn Lồng Hội An", ["#1E3A8A", "#F59E0B"]],
-  ["ai_ghibli", "Hoạt Hình Ghibli", ["#38BDF8", "#22C55E"]],
-  ["ai_cyberpunk", "Cyberpunk Neon", ["#06B6D4", "#C026D3"]],
-  ["ai_season_snow", "Tuyết rơi ❄️", ["#BAE6FD", "#38BDF8"]],
-  ["ai_season_rain", "Mưa rơi 💧", ["#60A5FA", "#1D4ED8"]],
-  ["ai_season_autumn", "Lá mùa thu 🍁", ["#FB923C", "#DC2626"]],
-  ["ai_season_storm", "Trời giông bão ⛈️", ["#475569", "#1E293B"]],
-  ["ai_season_sunny", "Nắng cực ☀️", ["#FDE047", "#38BDF8"]],
-  ["ai_season_sunrise", "Bình minh 🌅", ["#FDBA74", "#F472B6"]],
-  ["ai_season_sunset", "Hoàng hôn 🌇", ["#FB923C", "#7C2D12"]],
-  ["ai_season_rainbow", "Cầu vồng 🌈", ["#F472B6", "#38BDF8"]],
-  ["ai_tiktok_lego", "Nhân vật Lego 🧱", ["#FACC15", "#EF4444"]],
-  ["ai_tiktok_3d_cartoon", "Hoạt hình 3D 🎬", ["#A78BFA", "#38BDF8"]],
-  ["ai_tiktok_polaroid_hang", "Polaroid treo ảnh 📸", ["#FDE68A", "#78350F"]],
-  ["ai_tiktok_ria_mep", "Ria Mép 🥸", ["#94A3B8", "#334155"]],
-  ["ai_tiktok_mat_na", "Mặt Nạ Lông Vũ 🎭", ["#1E1B4B", "#C084FC"]],
-  ["ai_tiktok_newyear_2027", "Năm Mới 2027 🧧", ["#EF4444", "#FACC15"]],
-  ["ai_outfit_hot_rac", "Đồ Hót Rác 💚", ["#10B981", "#065F46"]],
-  ["ai_outfit_bo_cam", "Bộ Màu Cam 🧡", ["#F97316", "#C2410C"]]
-];
-
-var AI_GROUPS = [
-  { id: "group_ai_seasonal", title: { vi: "Hiệu Ứng Theo Mùa 🌦️", en: "Seasonal Effects 🌦️" }, filter_ids: ["ai_season_snow", "ai_season_rain", "ai_season_autumn", "ai_season_storm", "ai_season_sunny", "ai_season_sunrise", "ai_season_sunset", "ai_season_rainbow"] },
-  { id: "group_ai_tiktok", title: { vi: "Trend TikTok AI 🔥", en: "TikTok Trend AI 🔥" }, filter_ids: ["ai_lop_truong", "ai_tiktok_lego", "ai_tiktok_3d_cartoon", "ai_tiktok_polaroid_hang", "ai_new_toy_box", "ai_tiktok_ria_mep", "ai_tiktok_mat_na", "ai_tiktok_newyear_2027"] },
-  { id: "group_ai_outfit", title: { vi: "Trang Phục AI 👔", en: "AI Outfits 👔" }, filter_ids: ["ai_grab", "ai_shipper_cam", "ai_be", "ai_xanhsm", "ai_outfit_hot_rac", "ai_outfit_bo_cam", "ai_bac_si", "ai_phi_cong", "ai_dau_bep", "ai_chu_tich"] },
-  { id: "group_vn_career", title: { vi: "Học Đường & Hệ Chill 🛵", en: "Campus & Chill 🛵" }, filter_ids: ["ai_giai_bai_tap", "ai_sansale", "ai_barista", "ai_it_pro", "ai_idol_live"] },
-  { id: "group_vn_fun", title: { vi: "Biến Hình, Cổ Trang & Quiz AI 🎭", en: "Transform & Fun AI 🎭" }, filter_ids: ["ai_viet_phuc", "ai_co_trang", "ai_phi_hanh_gia", "ai_cuoi_han", "ai_em_be_5t", "ai_om_meo", "ai_congchua", "ai_hoangtu", "ai_dapan", "ai_xemque"] },
-  { id: "group_ai_studio", title: { vi: "AI Studio, Aesthetic & Hoạt Hình ✨", en: "AI Studio & Anime ✨" }, filter_ids: ["ai_anh_the_han", "ai_tuyet_seoul", "ai_hoi_an", "ai_ghibli", "ai_cyberpunk", "ai_new_film_flash", "ai_new_studio_clean", "ai_new_polaroid_memory", "ai_new_tet_ao_dai", "ai_new_graduation", "ai_new_desk_figure", "ai_new_plush_self", "ai_new_clay_avatar"] },
-  { id: "group_idol", title: { vi: "Chụp Cùng Idol ⭐", en: "Take Photo With Idol ⭐" }, filter_ids: ["ai_idol_domixi", "ai_idol_jack", "ai_idol_sontung", "ai_idol_atus", "ai_idol_lyly", "ai_idol_phuongly", "ai_idol_tlinh", "ai_idol_hieuthuhai", "ai_idol_quanghung", "ai_idol_rhyder", "ai_idol_denvau", "ai_idol_gdragon", "ai_idol_lisa", "ai_idol_jennie", "ai_idol_rose", "ai_idol_messi", "ai_idol_ronaldo", "ai_idol_neymar", "ai_idol_eimi_fukada", "ai_idol_shigeo_tokuda", "ai_idol_isaac", "ai_idol_bich_phuong", "ai_idol_amee", "ai_idol_truong_giang", "ai_idol_sora_aoi", "ai_idol_yui_hatano", "ai_idol_do_kyung_soo", "ai_idol_wren_evans", "ai_idol_duong_domic", "ai_idol_faker", "ai_idol_soobin", "ai_idol_billie_eilish", "ai_idol_justin_bieber", "ai_idol_taylor_swift", "ai_idol_lamine_yamal", "ai_idol_wonyoung", "ai_idol_cha_eunwoo", "ai_idol_taehyung", "ai_idol_jungkook"] },
-  { id: "group_jerseys", title: { vi: "Áo Đấu Bóng Đá ⚽", en: "Football Jerseys" }, filter_ids: ["ai_jersey_bayern", "ai_jersey_vietnam", "ai_jersey_liverpool", "ai_jersey_mancity", "ai_jersey_manutd", "ai_jersey_realmadrid", "ai_jersey_portugal", "ai_jersey_argentina", "ai_jersey_alnassr", "ai_jersey_intermiami", "ai_jersey_juventus", "ai_jersey_psg", "ai_jersey_tottenham", "ai_jersey_chelsea", "ai_jersey_arsenal", "ai_jersey_barcelona"] }
-];
-
 var NATIVE_GROUPS = [
   { id: "group_looks", title: { vi: "Ngoại hình", en: "Looks" }, filter_ids: ["bowling_ball", "blonde_bleached", "beard", "bob_cut", "buns", "tatted", "mohawk", "braces", "bye_brows"] },
   { id: "group_celebrate", title: { vi: "Sự kiện", en: "Celebrate" }, filter_ids: ["slimed", "princess", "disco_lights", "cash_money", "happy_birthday"] },
@@ -230,7 +95,6 @@ function buildCameraFilterConfig(existingStr) {
   var base = parseJsonSafe(existingStr) || {};
   var remoteFilters = [];
   var pbIds = [];
-  var aiIds = [];
 
   for (var i = 0; i < MY_PB_ITEMS.length; i++) {
     var item = MY_PB_ITEMS[i];
@@ -285,62 +149,8 @@ function buildCameraFilterConfig(existingStr) {
     });
   }
 
-  for (var j = 0; j < AI_ITEMS.length; j++) {
-    var row = AI_ITEMS[j];
-    var aid = row[0];
-    var aname = row[1];
-    var acols = row[2];
-    var aIcon = ((aid.indexOf("ai_idol_") === 0 && aid !== "ai_idol_live") || aid.indexOf("ai_jersey_") === 0 || PB_THUMB_AI_IDS[aid])
-      ? (AI_ICON_BASE + "/pb-thumb/" + encodeURIComponent(aid) + ".webp?v=" + AI_ASSET_VERSION)
-      : (AI_ICON_BASE + "/assets/" + aid + ".png?v=" + AI_ASSET_VERSION);
-    aiIds.push(aid);
-    remoteFilters.push({
-      uid: aid,
-      id: aid,
-      name: aname,
-      category: "Photobooth",
-      prompt: aid,
-      style: "cutout",
-      type: "normal",
-      filterType: "cutout",
-      overlay: true,
-      imageUrl: aIcon,
-      iconUrl: aIcon,
-      overlayImageUrl: aIcon,
-      overlayImageURL: aIcon,
-      overlay_image_url: aIcon,
-      tintColor: acols[0],
-      colors: acols,
-      captureButtonColors: acols,
-      icon: {
-        url: aIcon,
-        iconUrl: aIcon,
-        remoteImage: aIcon,
-        sfSymbol: "sparkles",
-        symbol: "sparkles",
-        emoji: ""
-      },
-      outputUrl: null,
-      productUrl: null,
-      textColor: "#FFFFFF",
-      referenceImages: [],
-      requires_gold: false,
-      requiresGold: false,
-      is_gold: false,
-      isGold: false,
-      unlocked: true,
-      is_unlocked: true,
-      isUnlocked: true,
-      free: true,
-      allowsTryFilter: true,
-      allows_try_filter: true,
-      tryButtonEnabled: true,
-      try_button_enabled: true
-    });
-  }
-
-  var allGroups = AI_GROUPS.concat(MY_PB_GROUPS).concat(NATIVE_GROUPS);
-  var allPickerIds = aiIds.concat(pbIds).concat(NATIVE_IDS);
+  var allGroups = MY_PB_GROUPS.concat(NATIVE_GROUPS);
+  var allPickerIds = pbIds.concat(NATIVE_IDS);
 
   var mergedConfig = Object.assign({}, base, {
     allows_custom_filters: true,
@@ -695,7 +505,7 @@ var OVERLAY_ITEMS = [
     return;
   }
 
-  // HTTP-RESPONSE: Bơm Gold, Video 60s, AI Filter, Photobooth & Full Captions
+  // HTTP-RESPONSE: Bơm Gold, Video 60s, Photobooth & Full Captions
   var rawBody = ($response && $response.body) || "";
   var obj = parseJsonSafe(rawBody);
   if (Number($response.status || $response.statusCode || 0) !== 200 || !obj || !obj.entries || typeof obj.entries !== "object") {
@@ -705,7 +515,7 @@ var OVERLAY_ITEMS = [
 
   obj.state = "UPDATE";
   var origTplVer = Number(obj.templateVersion || 0) || 0;
-  obj.templateVersion = String(Math.max(origTplVer + 1, 9009200000001));
+  obj.templateVersion = String(Math.max(origTplVer + 1, 9009300000001));
 
   var gatesPatch = {
     streak_recovery: "enabled", streakRecovery: "enabled",
@@ -797,7 +607,7 @@ var OVERLAY_ITEMS = [
     sentry_sample_rate: "0",
     sentry_network_tracing: "false",
 
-    // Cờ cấp cao bật AI Filter, Holiday Effects & Custom Filter
+    // Cờ cấp cao bật giao diện Filter, Holiday Effects & Custom Filter của Locket
     holiday_effects_enabled: "true",
     holiday_filters_enabled: "true",
     holiday_moments_enabled: "true",
@@ -937,7 +747,7 @@ var OVERLAY_ITEMS = [
     delete h["if-none-match"];
     delete h["Last-Modified"];
     delete h["last-modified"];
-    h["etag"] = '"my-locket-612-' + obj.templateVersion + '-' + out.body.length.toString(16) + '"';
+    h["etag"] = '"my-locket-613-' + obj.templateVersion + '-' + out.body.length.toString(16) + '"';
     out.headers = h;
   } catch (e) {}
 
