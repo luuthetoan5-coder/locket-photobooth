@@ -19,6 +19,30 @@ const framePngCache = new Map();
 const thumbPngCache = new Map();
 const resultCache = new Map();
 
+const VI_QUOTES = [
+  { text: "Mỗi ngày mới là một cơ hội để làm tốt hơn hôm qua.", author: "Khuyết danh" },
+  { text: "Chậm lại một nhịp để thấy mình vẫn đang đi đúng hướng.", author: "Khuyết danh" },
+  { text: "Giữ bình yên trong lòng giữa những ngày bận rộn nhất.", author: "Khuyết danh" },
+  { text: "Hôm nay không cố gắng, ngày mai sẽ phải vội vàng.", author: "Khuyết danh" },
+  { text: "Niềm vui nhỏ bé mỗi ngày tạo nên cuộc sống đáng nhớ.", author: "Khuyết danh" },
+  { text: "Cứ kiên trì bước tiếp, rồi mọi nỗ lực đều có kết quả.", author: "Khuyết danh" },
+  { text: "Sống trọn vẹn cho hiện tại là món quà tốt nhất cho bản thân.", author: "Khuyết danh" },
+  { text: "Khi bạn tập trung vào điều tích cực, mọi thứ sẽ nhẹ nhàng hơn.", author: "Khuyết danh" }
+];
+
+const VI_BREAKING_NEWS = [
+  "PHÁT HIỆN KHOẢNH KHẮC ĐẸP BẤT NGỜ",
+  "CẬP NHẬT NÓNG TRONG NGÀY HÔM NAY",
+  "GÓC CHỤP NÀY CỰC KỲ CUỐN HÚT",
+  "SỰ KIỆN ĐÁNG CHÚ Ý ĐANG DIỄN RA",
+  "BẢN TIN MỚI NHẤT TỪ CAMERA",
+  "XÁC NHẬN VỪA CÓ TẤM ẢNH CHẤT LƯỢNG"
+];
+
+function pickRandom(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
 function getFramesCatalog() {
   const candidates = [
     path.join(__dirname, "..", "frames.json"),
@@ -152,7 +176,48 @@ app.get("/pb-result/:id", (req, res) => {
   res.send(buf);
 });
 
-app.post(["/generateCaption", "/createFilter"], (req, res) => {
+app.post("/generateCaption", (req, res) => {
+  try {
+    const body = req.body || {};
+    const data = body.data && typeof body.data === "object" ? body.data : body;
+    const rawType = String(
+      data.type || data.caption_type || data.overlay_id || data.style || ""
+    ).toLowerCase();
+
+    if (rawType.includes("breaking") || rawType.includes("news")) {
+      const headline = pickRandom(VI_BREAKING_NEWS);
+      return res.json({
+        result: {
+          status: 200,
+          data: {
+            caption: headline,
+            text: headline,
+            headline: headline,
+            type: "breaking_news"
+          }
+        }
+      });
+    }
+
+    const q = pickRandom(VI_QUOTES);
+    return res.json({
+      result: {
+        status: 200,
+        data: {
+          caption: q.text,
+          text: q.text,
+          quote: q.text,
+          author: q.author,
+          type: "quote"
+        }
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ result: { status: 500, data: {} } });
+  }
+});
+
+app.post("/createFilter", (req, res) => {
   res.json({ result: { status: 200, data: {} } });
 });
 
