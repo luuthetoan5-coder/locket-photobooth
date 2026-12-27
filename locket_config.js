@@ -1,5 +1,5 @@
 /***********************************************
-> Locket Gold, Photobooth & Captions (v6.1.3)
+> Locket Gold, Photobooth & Captions (v6.1.5)
 > Độc lập trên Render cá nhân — không trỏ server ngoài.
 ***********************************************/
 
@@ -515,7 +515,7 @@ var OVERLAY_ITEMS = [
 
   obj.state = "UPDATE";
   var origTplVer = Number(obj.templateVersion || 0) || 0;
-  obj.templateVersion = String(Math.max(origTplVer + 1, 9009300000001));
+  obj.templateVersion = String(Math.max(origTplVer + 1, 9009500000001));
 
   var gatesPatch = {
     streak_recovery: "enabled", streakRecovery: "enabled",
@@ -747,7 +747,7 @@ var OVERLAY_ITEMS = [
     delete h["if-none-match"];
     delete h["Last-Modified"];
     delete h["last-modified"];
-    h["etag"] = '"my-locket-613-' + obj.templateVersion + '-' + out.body.length.toString(16) + '"';
+    h["etag"] = '"my-locket-615-' + obj.templateVersion + '-' + out.body.length.toString(16) + '"';
     out.headers = h;
   } catch (e) {}
 
