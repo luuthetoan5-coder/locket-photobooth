@@ -19,24 +19,55 @@ const framePngCache = new Map();
 const thumbPngCache = new Map();
 const resultCache = new Map();
 
-const VI_QUOTES = [
-  { text: "Mỗi ngày mới là một cơ hội để làm tốt hơn hôm qua.", author: "Khuyết danh" },
-  { text: "Chậm lại một nhịp để thấy mình vẫn đang đi đúng hướng.", author: "Khuyết danh" },
-  { text: "Giữ bình yên trong lòng giữa những ngày bận rộn nhất.", author: "Khuyết danh" },
-  { text: "Hôm nay không cố gắng, ngày mai sẽ phải vội vàng.", author: "Khuyết danh" },
-  { text: "Niềm vui nhỏ bé mỗi ngày tạo nên cuộc sống đáng nhớ.", author: "Khuyết danh" },
-  { text: "Cứ kiên trì bước tiếp, rồi mọi nỗ lực đều có kết quả.", author: "Khuyết danh" },
-  { text: "Sống trọn vẹn cho hiện tại là món quà tốt nhất cho bản thân.", author: "Khuyết danh" },
-  { text: "Khi bạn tập trung vào điều tích cực, mọi thứ sẽ nhẹ nhàng hơn.", author: "Khuyết danh" }
-];
+const VI_QUOTES_BY_CATEGORY = {
+  pop_music: [
+    { quote: "Mang tiền về cho mẹ, đừng mang ưu phiền về cho mẹ.", attribution: "Đen Vâu" },
+    { quote: "Muốn ngồi ở một vị trí không ai ngồi được thì phải chịu cảm giác không ai chịu được.", attribution: "Sơn Tùng M-TP" },
+    { quote: "Đi về nhà, mọi muộn phiền rồi cũng qua.", attribution: "Đen Vâu" },
+    { quote: "Cứ chill thôi, chuyện gì đến rồi sẽ đến.", attribution: "Chillies" },
+    { quote: "Đôi khi mình chỉ cần một ngày thật bình yên để sạc lại năng lượng.", attribution: "Nhạc Chill" }
+  ],
+  greek_philosophy: [
+    { quote: "Điều duy nhất tôi biết là tôi không biết gì cả.", attribution: "Socrates" },
+    { quote: "Hạnh phúc phụ thuộc vào chính bản thân ta.", attribution: "Aristotle" },
+    { quote: "Không phải chuyện gì xảy ra, mà là cách ta phản ứng với nó.", attribution: "Epictetus" },
+    { quote: "Kẻ khôn ngoan nói vì có điều cần nói.", attribution: "Plato" },
+    { quote: "Đừng làm hỏng thứ mình đang có bằng cách thèm muốn thứ chưa có.", attribution: "Epicurus" }
+  ],
+  famous_modern_figures: [
+    { quote: "Đừng so sánh mình với ai khác; làm thế là tự xúc phạm bản thân.", attribution: "Bill Gates" },
+    { quote: "Hãy cứ khát khao, hãy cứ dại khờ.", attribution: "Steve Jobs" },
+    { quote: "Cuộc sống giống như đi xe đạp, muốn giữ thăng bằng phải tiếp tục di chuyển.", attribution: "Albert Einstein" },
+    { quote: "Hôm nay khắc nghiệt, ngày mai càng khắc nghiệt hơn, ngày kia sẽ tuyệt vời.", attribution: "Jack Ma" },
+    { quote: "Chậm lại một nhịp để thấy mình vẫn đang đi đúng hướng.", attribution: "Khuyết danh" }
+  ],
+  film_and_tv: [
+    { quote: "Cuộc đời như hộp sô-cô-la, bạn chẳng bao giờ biết mình sẽ bốc trúng viên nào.", attribution: "Forrest Gump" },
+    { quote: "Sức mạnh càng lớn, trách nhiệm càng cao.", attribution: "Spider-Man" },
+    { quote: "Cứ bơi tiếp đi, cứ bơi tiếp đi.", attribution: "Finding Nemo" },
+    { quote: "Hôm nay chưa xong thì để mai tính tiếp.", attribution: "Phim Đời Thường" },
+    { quote: "Bình tĩnh tự tin, không cay cú.", attribution: "Hài Kinh Điển" }
+  ],
+  athlete: [
+    { quote: "Tài năng mà không chăm chỉ thì chẳng là gì cả.", attribution: "Cristiano Ronaldo" },
+    { quote: "Tôi đã bỏ lỡ hơn 9.000 cú ném, và đó là lý do tôi thành công.", attribution: "Michael Jordan" },
+    { quote: "Nghỉ ngơi ở cuối chặng đường, đừng nghỉ ở giữa đường.", attribution: "Kobe Bryant" },
+    { quote: "Bắt đầu sớm hơn, ở lại muộn hơn, ngày qua ngày.", attribution: "Lionel Messi" },
+    { quote: "Bay như bướm, chích như ong.", attribution: "Muhammad Ali" }
+  ]
+};
 
 const VI_BREAKING_NEWS = [
-  "PHÁT HIỆN KHOẢNH KHẮC ĐẸP BẤT NGỜ",
-  "CẬP NHẬT NÓNG TRONG NGÀY HÔM NAY",
-  "GÓC CHỤP NÀY CỰC KỲ CUỐN HÚT",
-  "SỰ KIỆN ĐÁNG CHÚ Ý ĐANG DIỄN RA",
-  "BẢN TIN MỚI NHẤT TỪ CAMERA",
-  "XÁC NHẬN VỪA CÓ TẤM ẢNH CHẤT LƯỢNG"
+  "PHÁT HIỆN KHOẢNH KHẮC ĐỈNH CHÓP TRONG NGÀY",
+  "CẬP NHẬT KHẨN: GIAO DIỆN NÀY QUÁ ỔN ÁP",
+  "CẢNH BÁO: ĐỘ CHẤT VƯỢT MỨC CHO PHÉP",
+  "TIN NÓNG: NHÂN VẬT CHÍNH VỪA XUẤT HIỆN",
+  "XÁC NHẬN CÓ BIẾN CỰC MẠNH TẠI GÓC MÁY NÀY",
+  "CAMERA GHI LẠI KHOẢNH KHẮC HIẾM CÓ KHÓ TÌM",
+  "PHÓNG VIÊN HIỆN TRƯỜNG BÁO CÁO: QUÁ ĐẸP",
+  "ĐỘT NHẬP HIỆN TRƯỜNG VỚI BỨC ẢNH GÂY BÃO",
+  "TIN VỪA NHẬN: HÔM NAY VIBE CỰC KỲ CUỐN",
+  "THÔNG BÁO KHẨN: ĐỀ NGHỊ LƯU NGAY KHOẢNH KHẮC NÀY"
 ];
 
 const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -103,62 +134,22 @@ function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-function getSchemaProperties(responseFormat) {
-  if (!responseFormat || typeof responseFormat !== "object") return null;
-  return (
-    (responseFormat.json_schema &&
-      responseFormat.json_schema.schema &&
-      responseFormat.json_schema.schema.properties) ||
-    (responseFormat.schema && responseFormat.schema.properties) ||
-    responseFormat.properties ||
-    null
-  );
-}
-
-function buildTextForRequest(prompt, responseFormat) {
-  const promptLower = String(prompt || "").toLowerCase();
-  const hasFormat = Boolean(responseFormat);
-  const isQuote =
-    promptLower.includes("quote") ||
-    (!promptLower.includes("breaking") &&
-      !promptLower.includes("headline") &&
-      !promptLower.includes("news") &&
-      hasFormat);
-
-  const schemaProps = getSchemaProperties(responseFormat);
-
-  if (isQuote) {
-    const q = pickRandom(VI_QUOTES);
-    if (schemaProps && typeof schemaProps === "object") {
-      const obj = {};
-      for (const key of Object.keys(schemaProps)) {
-        const lk = key.toLowerCase();
-        if (
-          lk.includes("author") ||
-          lk.includes("attrib") ||
-          lk.includes("by") ||
-          lk.includes("source") ||
-          lk.includes("name")
-        ) {
-          obj[key] = q.author;
-        } else {
-          obj[key] = q.text;
-        }
-      }
-      return JSON.stringify(obj);
-    }
-    return hasFormat ? JSON.stringify({ quote: q.text, author: q.author }) : `${q.text} — ${q.author}`;
-  }
-
-  const headline = pickRandom(VI_BREAKING_NEWS);
-  if (schemaProps && typeof schemaProps === "object") {
-    const obj = {};
-    for (const key of Object.keys(schemaProps)) {
-      obj[key] = headline;
-    }
-    return JSON.stringify(obj);
-  }
-  return headline;
+function buildQuoteOptions() {
+  const categories = [
+    "pop_music",
+    "greek_philosophy",
+    "famous_modern_figures",
+    "film_and_tv",
+    "athlete"
+  ];
+  return categories.map((category) => {
+    const picked = pickRandom(VI_QUOTES_BY_CATEGORY[category]);
+    return {
+      category,
+      quote: picked.quote,
+      attribution: picked.attribution
+    };
+  });
 }
 
 function getFramesCatalog() {
@@ -298,33 +289,51 @@ app.post("/generateCaption", (req, res) => {
   try {
     const body = req.body || {};
     const data = body.data && typeof body.data === "object" ? body.data : body;
+    const promptLower = String(data.prompt || "").toLowerCase();
+    const isQuote =
+      (data.response_format && data.response_format.name === "quote_caption_options") ||
+      (promptLower.includes("quote") && !promptLower.includes("breaking news"));
 
-    debugRecords.unshift({
-      time: new Date().toISOString(),
-      route: "/generateCaption",
-      keys: Object.keys(data),
-      model: data.model || null,
-      prompt: data.prompt || null,
-      response_format: data.response_format || null
-    });
-    if (debugRecords.length > 30) debugRecords.pop();
+    if (isQuote) {
+      const quotes = buildQuoteOptions();
+      const quoteJson = JSON.stringify({ quotes });
+      return res.json({
+        result: {
+          status: 200,
+          caption: quoteJson,
+          text: quoteJson,
+          content: quoteJson,
+          quotes,
+          data: {
+            caption: quoteJson,
+            text: quoteJson,
+            content: quoteJson,
+            output: quoteJson,
+            response: quoteJson,
+            quotes
+          }
+        }
+      });
+    }
 
-    const textValue = buildTextForRequest(data.prompt, data.response_format);
-
+    const headline = "BREAKING NEWS: " + pickRandom(VI_BREAKING_NEWS);
     return res.json({
       result: {
         status: 200,
-        data: textValue,
-        caption: textValue,
-        text: textValue,
-        content: textValue,
-        response: textValue,
-        output: textValue,
-        choices: [{ message: { role: "assistant", content: textValue } }]
+        caption: headline,
+        text: headline,
+        content: headline,
+        data: {
+          caption: headline,
+          text: headline,
+          content: headline,
+          output: headline,
+          response: headline
+        }
       }
     });
   } catch (err) {
-    return res.status(500).json({ result: { status: 500, data: "" } });
+    return res.status(500).json({ result: { status: 500, data: {} } });
   }
 });
 
