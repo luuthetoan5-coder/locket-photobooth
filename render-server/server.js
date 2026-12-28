@@ -240,6 +240,19 @@ app.post("/generateCaption", (req, res) => {
   try {
     const body = req.body || {};
     const data = body.data && typeof body.data === "object" ? body.data : body;
+
+    const preview = JSON.stringify(body, (k, v) =>
+      typeof v === "string" && v.length > 150 ? `${v.slice(0, 150)}... [len=${v.length}]` : v
+    );
+    debugRecords.unshift({
+      time: new Date().toISOString(),
+      route: "/generateCaption",
+      query: req.query,
+      keys: Object.keys(data),
+      sample: preview.slice(0, 1500)
+    });
+    if (debugRecords.length > 30) debugRecords.pop();
+
     const rawType = String(
       data.type || data.caption_type || data.overlay_id || data.style || ""
     ).toLowerCase();
