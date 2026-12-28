@@ -103,6 +103,64 @@ function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+function getSchemaProperties(responseFormat) {
+  if (!responseFormat || typeof responseFormat !== "object") return null;
+  return (
+    (responseFormat.json_schema &&
+      responseFormat.json_schema.schema &&
+      responseFormat.json_schema.schema.properties) ||
+    (responseFormat.schema && responseFormat.schema.properties) ||
+    responseFormat.properties ||
+    null
+  );
+}
+
+function buildTextForRequest(prompt, responseFormat) {
+  const promptLower = String(prompt || "").toLowerCase();
+  const hasFormat = Boolean(responseFormat);
+  const isQuote =
+    promptLower.includes("quote") ||
+    (!promptLower.includes("breaking") &&
+      !promptLower.includes("headline") &&
+      !promptLower.includes("news") &&
+      hasFormat);
+
+  const schemaProps = getSchemaProperties(responseFormat);
+
+  if (isQuote) {
+    const q = pickRandom(VI_QUOTES);
+    if (schemaProps && typeof schemaProps === "object") {
+      const obj = {};
+      for (const key of Object.keys(schemaProps)) {
+        const lk = key.toLowerCase();
+        if (
+          lk.includes("author") ||
+          lk.includes("attrib") ||
+          lk.includes("by") ||
+          lk.includes("source") ||
+          lk.includes("name")
+        ) {
+          obj[key] = q.author;
+        } else {
+          obj[key] = q.text;
+        }
+      }
+      return JSON.stringify(obj);
+    }
+    return hasFormat ? JSON.stringify({ quote: q.text, author: q.author }) : `${q.text} — ${q.author}`;
+  }
+
+  const headline = pickRandom(VI_BREAKING_NEWS);
+  if (schemaProps && typeof schemaProps === "object") {
+    const obj = {};
+    for (const key of Object.keys(schemaProps)) {
+      obj[key] = headline;
+    }
+    return JSON.stringify(obj);
+  }
+  return headline;
+}
+
 function getFramesCatalog() {
   const candidates = [
     path.join(__dirname, "..", "frames.json"),
@@ -241,52 +299,32 @@ app.post("/generateCaption", (req, res) => {
     const body = req.body || {};
     const data = body.data && typeof body.data === "object" ? body.data : body;
 
-    const preview = JSON.stringify(body, (k, v) =>
-      typeof v === "string" && v.length > 150 ? `${v.slice(0, 150)}... [len=${v.length}]` : v
-    );
     debugRecords.unshift({
       time: new Date().toISOString(),
       route: "/generateCaption",
-      query: req.query,
       keys: Object.keys(data),
-      sample: preview.slice(0, 1500)
+      model: data.model || null,
+      prompt: data.prompt || null,
+      response_format: data.response_format || null
     });
     if (debugRecords.length > 30) debugRecords.pop();
 
-    const rawType = String(
-      data.type || data.caption_type || data.overlay_id || data.style || ""
-    ).toLowerCase();
+    const textValue = buildTextForRequest(data.prompt, data.response_format);
 
-    if (rawType.includes("breaking") || rawType.includes("news")) {
-      const headline = pickRandom(VI_BREAKING_NEWS);
-      return res.json({
-        result: {
-          status: 200,
-          data: {
-            caption: headline,
-            text: headline,
-            headline: headline,
-            type: "breaking_news"
-          }
-        }
-      });
-    }
-
-    const q = pickRandom(VI_QUOTES);
     return res.json({
       result: {
         status: 200,
-        data: {
-          caption: q.text,
-          text: q.text,
-          quote: q.text,
-          author: q.author,
-          type: "quote"
-        }
+        data: textValue,
+        caption: textValue,
+        text: textValue,
+        content: textValue,
+        response: textValue,
+        output: textValue,
+        choices: [{ message: { role: "assistant", content: textValue } }]
       }
     });
   } catch (err) {
-    return res.status(500).json({ result: { status: 500, data: {} } });
+    return res.status(500).json({ result: { status: 500, data: "" } });
   }
 });
 
