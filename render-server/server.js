@@ -15,11 +15,12 @@ const CANVAS_SIZE = 1080;
 const THUMB_SIZE = 240;
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
-const AI_TIMEOUT_MS = 10000;
+const AI_TIMEOUT_MS = 15000;
 
 const framePngCache = new Map();
 const thumbPngCache = new Map();
 const resultCache = new Map();
+let lastAiStatus = { time: null, mode: null, ok: null, error: null };
 
 const QUOTE_CATEGORIES = [
   "pop_music",
@@ -32,52 +33,45 @@ const QUOTE_CATEGORIES = [
 const VI_QUOTES_BY_CATEGORY = {
   pop_music: [
     { quote: "Mang tiền về cho mẹ, đừng mang ưu phiền về cho mẹ.", attribution: "Đen Vâu" },
-    { quote: "Muốn ngồi ở một vị trí không ai ngồi được thì phải chịu cảm giác không ai chịu được.", attribution: "Sơn Tùng M-TP" },
     { quote: "Đi về nhà, mọi muộn phiền rồi cũng qua.", attribution: "Đen Vâu" },
     { quote: "Cứ chill thôi, chuyện gì đến rồi sẽ đến.", attribution: "Chillies" },
-    { quote: "Đôi khi mình chỉ cần một ngày thật bình yên để sạc lại năng lượng.", attribution: "Nhạc Chill" }
+    { quote: "Bình yên ở ngay khoảnh khắc này.", attribution: "Nhạc Chill" }
   ],
   greek_philosophy: [
     { quote: "Điều duy nhất tôi biết là tôi không biết gì cả.", attribution: "Socrates" },
     { quote: "Hạnh phúc phụ thuộc vào chính bản thân ta.", attribution: "Aristotle" },
-    { quote: "Không phải chuyện gì xảy ra, mà là cách ta phản ứng với nó.", attribution: "Epictetus" },
-    { quote: "Kẻ khôn ngoan nói vì có điều cần nói.", attribution: "Plato" },
-    { quote: "Đừng làm hỏng thứ mình đang có bằng cách thèm muốn thứ chưa có.", attribution: "Epicurus" }
+    { quote: "Không phải chuyện gì xảy ra, mà là cách ta phản ứng.", attribution: "Epictetus" },
+    { quote: "Kẻ khôn ngoan nói vì có điều cần nói.", attribution: "Plato" }
   ],
   famous_modern_figures: [
-    { quote: "Đừng so sánh mình với ai khác; làm thế là tự xúc phạm bản thân.", attribution: "Bill Gates" },
     { quote: "Hãy cứ khát khao, hãy cứ dại khờ.", attribution: "Steve Jobs" },
-    { quote: "Cuộc sống giống như đi xe đạp, muốn giữ thăng bằng phải tiếp tục di chuyển.", attribution: "Albert Einstein" },
-    { quote: "Hôm nay khắc nghiệt, ngày mai càng khắc nghiệt hơn, ngày kia sẽ tuyệt vời.", attribution: "Jack Ma" },
-    { quote: "Chậm lại một nhịp để thấy mình vẫn đang đi đúng hướng.", attribution: "Khuyết danh" }
+    { quote: "Muốn giữ thăng bằng phải tiếp tục di chuyển.", attribution: "Albert Einstein" },
+    { quote: "Đừng so sánh mình với bất kỳ ai khác.", attribution: "Bill Gates" },
+    { quote: "Chậm lại một nhịp để thấy mình đang đi đúng hướng.", attribution: "Khuyết danh" }
   ],
   film_and_tv: [
-    { quote: "Cuộc đời như hộp sô-cô-la, bạn chẳng bao giờ biết mình sẽ bốc trúng viên nào.", attribution: "Forrest Gump" },
     { quote: "Sức mạnh càng lớn, trách nhiệm càng cao.", attribution: "Spider-Man" },
     { quote: "Cứ bơi tiếp đi, cứ bơi tiếp đi.", attribution: "Finding Nemo" },
     { quote: "Hôm nay chưa xong thì để mai tính tiếp.", attribution: "Phim Đời Thường" },
     { quote: "Bình tĩnh tự tin, không cay cú.", attribution: "Hài Kinh Điển" }
   ],
   athlete: [
-    { quote: "Tài năng mà không chăm chỉ thì chẳng là gì cả.", attribution: "Cristiano Ronaldo" },
-    { quote: "Tôi đã bỏ lỡ hơn 9.000 cú ném, và đó là lý do tôi thành công.", attribution: "Michael Jordan" },
-    { quote: "Nghỉ ngơi ở cuối chặng đường, đừng nghỉ ở giữa đường.", attribution: "Kobe Bryant" },
-    { quote: "Bắt đầu sớm hơn, ở lại muộn hơn, ngày qua ngày.", attribution: "Lionel Messi" },
+    { quote: "Tài năng mà không chăm chỉ thì chẳng là gì.", attribution: "Cristiano Ronaldo" },
+    { quote: "Nghỉ ngơi ở cuối chặng đường, đừng nghỉ giữa đường.", attribution: "Kobe Bryant" },
+    { quote: "Bắt đầu sớm hơn, ở lại muộn hơn mỗi ngày.", attribution: "Lionel Messi" },
     { quote: "Bay như bướm, chích như ong.", attribution: "Muhammad Ali" }
   ]
 };
 
 const VI_BREAKING_NEWS = [
-  "PHÁT HIỆN KHOẢNH KHẮC ĐỈNH CHÓP TRONG NGÀY",
-  "CẬP NHẬT KHẨN: GIAO DIỆN NÀY QUÁ ỔN ÁP",
-  "CẢNH BÁO: ĐỘ CHẤT VƯỢT MỨC CHO PHÉP",
-  "TIN NÓNG: NHÂN VẬT CHÍNH VỪA XUẤT HIỆN",
-  "XÁC NHẬN CÓ BIẾN CỰC MẠNH TẠI GÓC MÁY NÀY",
-  "CAMERA GHI LẠI KHOẢNH KHẮC HIẾM CÓ KHÓ TÌM",
-  "PHÓNG VIÊN HIỆN TRƯỜNG BÁO CÁO: QUÁ ĐẸP",
-  "ĐỘT NHẬP HIỆN TRƯỜNG VỚI BỨC ẢNH GÂY BÃO",
-  "TIN VỪA NHẬN: HÔM NAY VIBE CỰC KỲ CUỐN",
-  "THÔNG BÁO KHẨN: ĐỀ NGHỊ LƯU NGAY KHOẢNH KHẮC NÀY"
+  "KHOẢNH KHẮC ĐỈNH CHÓP",
+  "VIBE HÔM NAY QUÁ ỔN",
+  "ĐỘ CHẤT VƯỢT MỨC",
+  "NHÂN VẬT CHÍNH ĐÂY",
+  "GÓC MÁY NÀY CỰC CUỐN",
+  "QUÁ ĐẸP KHÔNG CẦN SỬA",
+  "BỨC ẢNH GÂY BÃO MẠNG",
+  "LƯU NGAY KHOẢNH KHẮC"
 ];
 
 const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -166,10 +160,16 @@ function parseBase64Image(raw) {
   return { mimeType: "image/jpeg", data: trimmed.replace(/\s+/g, "") };
 }
 
-async function callGeminiVision({ prompt, imageBase64, jsonSchema }) {
-  if (!GEMINI_API_KEY) return null;
+async function callGeminiVision({ mode, prompt, imageBase64, jsonSchema }) {
+  if (!GEMINI_API_KEY) {
+    lastAiStatus = { time: new Date().toISOString(), mode, ok: false, error: "Thieu GEMINI_API_KEY" };
+    return null;
+  }
   const parsedImg = parseBase64Image(imageBase64);
-  if (!parsedImg) return null;
+  if (!parsedImg) {
+    lastAiStatus = { time: new Date().toISOString(), mode, ok: false, error: "Khong co image_base64" };
+    return null;
+  }
 
   const parts = [
     { text: prompt },
@@ -178,7 +178,7 @@ async function callGeminiVision({ prompt, imageBase64, jsonSchema }) {
 
   const generationConfig = {
     temperature: 0.9,
-    maxOutputTokens: jsonSchema ? 700 : 80
+    maxOutputTokens: jsonSchema ? 700 : 60
   };
 
   if (GEMINI_MODEL.includes("2.5")) {
@@ -210,7 +210,9 @@ async function callGeminiVision({ prompt, imageBase64, jsonSchema }) {
 
     if (!resp.ok) {
       const errText = await resp.text().catch(() => "");
-      console.error(`Gemini HTTP ${resp.status}: ${errText.slice(0, 200)}`);
+      const msg = `HTTP ${resp.status}: ${errText.slice(0, 180)}`;
+      console.error("Gemini", msg);
+      lastAiStatus = { time: new Date().toISOString(), mode, ok: false, error: msg };
       return null;
     }
 
@@ -222,14 +224,23 @@ async function callGeminiVision({ prompt, imageBase64, jsonSchema }) {
       json.candidates[0].content &&
       json.candidates[0].content.parts;
 
-    if (!Array.isArray(outParts)) return null;
+    if (!Array.isArray(outParts)) {
+      lastAiStatus = { time: new Date().toISOString(), mode, ok: false, error: "Phan hoi rong tu Gemini" };
+      return null;
+    }
     const text = outParts
       .map((p) => (p && typeof p.text === "string" ? p.text : ""))
       .join("")
       .trim();
-    return text || null;
+    if (!text) {
+      lastAiStatus = { time: new Date().toISOString(), mode, ok: false, error: "Text rong tu Gemini" };
+      return null;
+    }
+    lastAiStatus = { time: new Date().toISOString(), mode, ok: true, error: null };
+    return text;
   } catch (err) {
     console.error("Gemini error:", err.message);
+    lastAiStatus = { time: new Date().toISOString(), mode, ok: false, error: err.message };
     return null;
   } finally {
     clearTimeout(timer);
@@ -238,31 +249,27 @@ async function callGeminiVision({ prompt, imageBase64, jsonSchema }) {
 
 async function generateAiBreakingNews(imageBase64) {
   const prompt =
-    "Quan sát kỹ nội dung bức ảnh này và viết 1 tiêu đề tin nóng tiếng Việt thật ngắn gọn (từ 4 đến 9 từ), hài hước, dí dỏm kiểu Gen Z, bám sát đúng vật thể hoặc hành động có trong ảnh. " +
-    "Viết IN HOA hoàn toàn, không dùng emoji, không ngoặc kép, không viết chữ 'BREAKING NEWS' hay 'TIN NÓNG:' ở đầu. Chỉ trả về duy nhất 1 dòng tiêu đề.";
+    "Nhìn bức ảnh này và viết 1 tiêu đề tin nóng tiếng Việt SIÊU NGẮN (chỉ 3 đến 5 từ, tối đa 22 ký tự tính cả dấu cách), hài hước kiểu Gen Z, nói đúng vật thể hoặc cảnh trong ảnh. " +
+    "Viết IN HOA hoàn toàn, không emoji, không dấu ngoặc kép, không viết các từ 'BREAKING NEWS', 'TIN NÓNG', 'CẬP NHẬT KHẨN' ở đầu. Ví dụ: CÀY DEADLINE CHÁY PHÍM. Chỉ trả về đúng 1 dòng.";
 
-  const raw = await callGeminiVision({ prompt, imageBase64 });
+  const raw = await callGeminiVision({ mode: "breaking_news", prompt, imageBase64 });
   if (!raw) return null;
 
   const cleaned = raw
     .replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, "")
-    .replace(/^(BREAKING\s*NEWS|TIN\s*NÓNG)\s*[:\-–—]?\s*/i, "")
+    .replace(/^(BREAKING\s*NEWS|TIN\s*NÓNG|CẬP\s*NHẬT\s*KHẨN)\s*[:\-–—]?\s*/i, "")
     .replace(/\s+/g, " ")
     .trim();
 
-  if (!cleaned || cleaned.length > 90) return null;
+  if (!cleaned) return null;
   return cleaned.toUpperCase();
 }
 
 async function generateAiQuotes(imageBase64) {
   const prompt =
-    "Quan sát kỹ chủ thể, bối cảnh và tâm trạng của bức ảnh này. Chọn đúng 5 câu trích dẫn, lời bài hát hoặc câu nói nổi tiếng bằng tiếng Việt (ngắn gọn, dễ hiểu, hợp vibe Gen Z và liên quan tinh tế tới nội dung ảnh), mỗi nhóm đúng 1 câu từ 5 nguồn khác nhau: " +
-    "pop_music (lời bài hát V-Pop/US-UK nổi tiếng), " +
-    "greek_philosophy (triết lý Hy Lạp ngắn gọn, dịch tiếng Việt tự nhiên), " +
-    "famous_modern_figures (người nổi tiếng hiện đại), " +
-    "film_and_tv (thoại phim hoặc series nổi tiếng), " +
-    "athlete (câu nói của vận động viên nổi tiếng). " +
-    "Mỗi câu tối đa 18 từ, không thêm dấu ngoặc kép thừa, trả về đúng JSON theo schema.";
+    "Quan sát kỹ chủ thể và tâm trạng bức ảnh này. Chọn đúng 5 câu trích dẫn, lời bài hát hoặc câu nói nổi tiếng bằng tiếng Việt (ngắn gọn tối đa 15 từ, hợp vibe Gen Z và liên quan tới nội dung ảnh), mỗi nhóm đúng 1 câu: " +
+    "pop_music, greek_philosophy, famous_modern_figures, film_and_tv, athlete. " +
+    "Không thêm dấu ngoặc kép thừa, trả về đúng JSON theo schema.";
 
   const jsonSchema = {
     type: "OBJECT",
@@ -283,7 +290,7 @@ async function generateAiQuotes(imageBase64) {
     required: ["quotes"]
   };
 
-  const raw = await callGeminiVision({ prompt, imageBase64, jsonSchema });
+  const raw = await callGeminiVision({ mode: "quote", prompt, imageBase64, jsonSchema });
   if (!raw) return null;
 
   try {
@@ -310,7 +317,7 @@ async function generateAiQuotes(imageBase64) {
       return { category, quote: fallback.quote, attribution: fallback.attribution };
     });
   } catch (err) {
-    console.error("Parse AI quotes error:", err.message);
+    lastAiStatus = { time: new Date().toISOString(), mode: "quote", ok: false, error: `JSON parse: ${err.message}` };
     return null;
   }
 }
@@ -361,7 +368,8 @@ app.get("/", (req, res) => {
     service: "locket-photobooth",
     frames: getFramesCatalog().length,
     ai_enabled: Boolean(GEMINI_API_KEY),
-    ai_model: GEMINI_API_KEY ? GEMINI_MODEL : null
+    ai_model: GEMINI_API_KEY ? GEMINI_MODEL : null,
+    last_ai_status: lastAiStatus
   });
 });
 
