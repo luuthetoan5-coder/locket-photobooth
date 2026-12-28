@@ -14,7 +14,7 @@ const PORT = process.env.PORT || 3000;
 const CANVAS_SIZE = 1080;
 const THUMB_SIZE = 240;
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
 const AI_TIMEOUT_MS = 15000;
 
 const framePngCache = new Map();
@@ -64,14 +64,12 @@ const VI_QUOTES_BY_CATEGORY = {
 };
 
 const VI_BREAKING_NEWS = [
-  "KHOẢNH KHẮC ĐỈNH CHÓP",
-  "VIBE HÔM NAY QUÁ ỔN",
-  "ĐỘ CHẤT VƯỢT MỨC",
-  "NHÂN VẬT CHÍNH ĐÂY",
-  "GÓC MÁY NÀY CỰC CUỐN",
-  "QUÁ ĐẸP KHÔNG CẦN SỬA",
-  "BỨC ẢNH GÂY BÃO MẠNG",
-  "LƯU NGAY KHOẢNH KHẮC"
+  "PHÓNG VIÊN HIỆN TRƯỜNG XÁC NHẬN VỪA BẮT TRỌN KHOẢNH KHẮC ĐỈNH CHÓP TRONG NGÀY",
+  "CẢNH BÁO KHẨN CẤP: ĐỘ CHẤT CỦA BỨC ẢNH NÀY ĐÃ VƯỢT MỨC QUY ĐỊNH",
+  "BẢN TIN NÓNG VỪA NHẬN: NHÂN VẬT CHÍNH ĐÃ XUẤT HIỆN VỚI GIAO DIỆN QUÁ ỔN ÁP",
+  "CAMERA HIỆN TRƯỜNG GHI NHẬN VIBE HÔM NAY CỰC KỲ CUỐN KHÔNG THỂ RỜI MẮT",
+  "ĐỘT NHẬP HIỆN TRƯỜNG: PHÁT HIỆN TẤM ẢNH GÂY BÃO MẠNG XÃ HỘI NGAY LÚC NÀY",
+  "THÔNG BÁO KHẨN TỪ TRƯỜNG QUAY: ĐỀ NGHỊ MỌI NGƯỜI LƯU NGAY KHOẢNH KHẮC NÀY LẠI"
 ];
 
 const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -178,7 +176,7 @@ async function callGeminiVision({ mode, prompt, imageBase64, jsonSchema }) {
 
   const generationConfig = {
     temperature: 0.9,
-    maxOutputTokens: jsonSchema ? 700 : 60
+    maxOutputTokens: jsonSchema ? 900 : 150
   };
 
   if (GEMINI_MODEL.includes("2.5")) {
@@ -249,15 +247,15 @@ async function callGeminiVision({ mode, prompt, imageBase64, jsonSchema }) {
 
 async function generateAiBreakingNews(imageBase64) {
   const prompt =
-    "Nhìn bức ảnh này và viết 1 tiêu đề tin nóng tiếng Việt SIÊU NGẮN (chỉ 3 đến 5 từ, tối đa 22 ký tự tính cả dấu cách), hài hước kiểu Gen Z, nói đúng vật thể hoặc cảnh trong ảnh. " +
-    "Viết IN HOA hoàn toàn, không emoji, không dấu ngoặc kép, không viết các từ 'BREAKING NEWS', 'TIN NÓNG', 'CẬP NHẬT KHẨN' ở đầu. Ví dụ: CÀY DEADLINE CHÁY PHÍM. Chỉ trả về đúng 1 dòng.";
+    "Quan sát kỹ nội dung bức ảnh này và viết 1 tiêu đề bản tin thời sự tiếng Việt dài vừa phải (từ 8 đến 14 từ), hài hước, lầy lội kiểu phóng viên đưa tin Gen Z, bám sát đúng vật thể, bối cảnh hoặc hành động trong ảnh. " +
+    "Viết IN HOA hoàn toàn, không emoji, không dấu ngoặc kép, không viết chữ 'BREAKING NEWS:' ở đầu. Chỉ trả về đúng 1 dòng tiêu đề duy nhất.";
 
   const raw = await callGeminiVision({ mode: "breaking_news", prompt, imageBase64 });
   if (!raw) return null;
 
   const cleaned = raw
     .replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, "")
-    .replace(/^(BREAKING\s*NEWS|TIN\s*NÓNG|CẬP\s*NHẬT\s*KHẨN)\s*[:\-–—]?\s*/i, "")
+    .replace(/^BREAKING\s*NEWS\s*[:\-–—]?\s*/i, "")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -267,7 +265,7 @@ async function generateAiBreakingNews(imageBase64) {
 
 async function generateAiQuotes(imageBase64) {
   const prompt =
-    "Quan sát kỹ chủ thể và tâm trạng bức ảnh này. Chọn đúng 5 câu trích dẫn, lời bài hát hoặc câu nói nổi tiếng bằng tiếng Việt (ngắn gọn tối đa 15 từ, hợp vibe Gen Z và liên quan tới nội dung ảnh), mỗi nhóm đúng 1 câu: " +
+    "Quan sát kỹ chủ thể và tâm trạng bức ảnh này. Chọn đúng 5 câu trích dẫn, lời bài hát hoặc câu nói nổi tiếng bằng tiếng Việt (ngắn gọn tối đa 18 từ, hợp vibe Gen Z và liên quan tới nội dung ảnh), mỗi nhóm đúng 1 câu: " +
     "pop_music, greek_philosophy, famous_modern_figures, film_and_tv, athlete. " +
     "Không thêm dấu ngoặc kép thừa, trả về đúng JSON theo schema.";
 
