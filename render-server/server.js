@@ -30,47 +30,26 @@ const QUOTE_CATEGORIES = [
   "athlete"
 ];
 
-const VI_QUOTES_BY_CATEGORY = {
-  pop_music: [
-    { quote: "Mang tiền về cho mẹ, đừng mang ưu phiền về cho mẹ.", attribution: "Đen Vâu" },
-    { quote: "Đi về nhà, mọi muộn phiền rồi cũng qua.", attribution: "Đen Vâu" },
-    { quote: "Cứ chill thôi, chuyện gì đến rồi sẽ đến.", attribution: "Chillies" },
-    { quote: "Bình yên ở ngay khoảnh khắc này.", attribution: "Nhạc Chill" }
-  ],
-  greek_philosophy: [
-    { quote: "Điều duy nhất tôi biết là tôi không biết gì cả.", attribution: "Socrates" },
-    { quote: "Hạnh phúc phụ thuộc vào chính bản thân ta.", attribution: "Aristotle" },
-    { quote: "Không phải chuyện gì xảy ra, mà là cách ta phản ứng.", attribution: "Epictetus" },
-    { quote: "Kẻ khôn ngoan nói vì có điều cần nói.", attribution: "Plato" }
-  ],
-  famous_modern_figures: [
-    { quote: "Hãy cứ khát khao, hãy cứ dại khờ.", attribution: "Steve Jobs" },
-    { quote: "Muốn giữ thăng bằng phải tiếp tục di chuyển.", attribution: "Albert Einstein" },
-    { quote: "Đừng so sánh mình với bất kỳ ai khác.", attribution: "Bill Gates" },
-    { quote: "Chậm lại một nhịp để thấy mình đang đi đúng hướng.", attribution: "Khuyết danh" }
-  ],
-  film_and_tv: [
-    { quote: "Sức mạnh càng lớn, trách nhiệm càng cao.", attribution: "Spider-Man" },
-    { quote: "Cứ bơi tiếp đi, cứ bơi tiếp đi.", attribution: "Finding Nemo" },
-    { quote: "Hôm nay chưa xong thì để mai tính tiếp.", attribution: "Phim Đời Thường" },
-    { quote: "Bình tĩnh tự tin, không cay cú.", attribution: "Hài Kinh Điển" }
-  ],
-  athlete: [
-    { quote: "Tài năng mà không chăm chỉ thì chẳng là gì.", attribution: "Cristiano Ronaldo" },
-    { quote: "Nghỉ ngơi ở cuối chặng đường, đừng nghỉ giữa đường.", attribution: "Kobe Bryant" },
-    { quote: "Bắt đầu sớm hơn, ở lại muộn hơn mỗi ngày.", attribution: "Lionel Messi" },
-    { quote: "Bay như bướm, chích như ong.", attribution: "Muhammad Ali" }
-  ]
-};
+const BREAKING_SYSTEM_INSTRUCTION = [
+  "Bạn là biên tập viên chuyên viết dòng chữ chạy đỏ kiểu LNN LIVE trên ứng dụng Locket cho giới trẻ Việt Nam.",
+  "Mục tiêu: biến khoảnh khắc đời thường trong ảnh thành một dòng tin ngắn duyên dáng, hơi phóng đại vui vẻ hoặc có chất điện ảnh nhẹ nhàng.",
+  "Quy tắc bắt buộc:",
+  "- Dùng tiếng Việt tự nhiên, đúng chính tả và dấu thanh 100%, dễ hiểu ngay lần đầu đọc.",
+  "- Tuyệt đối KHÔNG tự bịa từ ghép lạ, KHÔNG sai ngữ pháp, KHÔNG dùng tiếng lóng gượng gạo.",
+  "- KHÔNG tả ảnh khô khan kiểu 'một người đang ngồi...', 'bức ảnh có hai vận động viên...'. Hãy bắt lấy cảm giác, tình huống, biểu cảm hoặc bầu không khí của ảnh rồi đùa nhẹ hoặc nâng tầm nó lên kiểu phóng viên đưa tin.",
+  "- Độ dài khoảng 10 đến 15 từ, viết IN HOA hoàn toàn trên 1 dòng duy nhất.",
+  "- Không dùng emoji, không dấu ngoặc kép, không dấu chấm cuối câu, không viết 'BREAKING NEWS' hay 'TIN NÓNG' ở đầu, không lạm dụng dấu hai chấm."
+].join("\n");
 
-const VI_BREAKING_NEWS = [
-  "PHÓNG VIÊN HIỆN TRƯỜNG XÁC NHẬN VỪA BẮT TRỌN KHOẢNH KHẮC ĐỈNH CHÓP TRONG NGÀY",
-  "CẢNH BÁO KHẨN CẤP: ĐỘ CHẤT CỦA BỨC ẢNH NÀY ĐÃ VƯỢT MỨC QUY ĐỊNH",
-  "BẢN TIN NÓNG VỪA NHẬN: NHÂN VẬT CHÍNH ĐÃ XUẤT HIỆN VỚI GIAO DIỆN QUÁ ỔN ÁP",
-  "CAMERA HIỆN TRƯỜNG GHI NHẬN VIBE HÔM NAY CỰC KỲ CUỐN KHÔNG THỂ RỜI MẮT",
-  "ĐỘT NHẬP HIỆN TRƯỜNG: PHÁT HIỆN TẤM ẢNH GÂY BÃO MẠNG XÃ HỘI NGAY LÚC NÀY",
-  "THÔNG BÁO KHẨN TỪ TRƯỜNG QUAY: ĐỀ NGHỊ MỌI NGƯỜI LƯU NGAY KHOẢNH KHẮC NÀY LẠI"
-];
+const QUOTE_SYSTEM_INSTRUCTION = [
+  "Bạn là người chọn caption trích dẫn tinh tế cho giới trẻ Việt Nam trên Locket.",
+  "Mục tiêu: chọn 5 câu trích dẫn, lời bài hát hoặc câu thoại thật sự hay, dễ đồng cảm, chill, thông minh hoặc hơi hài/châm biếm nhẹ hợp đúng tâm trạng bức ảnh.",
+  "Quy tắc bắt buộc:",
+  "- Tránh xa các câu đạo lý giáo khoa sáo rỗng, quá nghiêm túc hoặc cổ lỗ sĩ.",
+  "- Chỉ dùng câu có thật hoặc bản dịch tiếng Việt quen thuộc, mượt mà; KHÔNG tự bịa lời bài hát sai lệch hay ghép câu lủng củng.",
+  "- Mỗi câu ngắn gọn tối đa 15 từ, tự nhiên như người Việt nói chuyện, đúng chính tả.",
+  "- Luôn trả về đúng JSON khớp schema gồm đúng 5 mục ứng với 5 category."
+].join("\n");
 
 const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -132,21 +111,6 @@ const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
 </dict>
 </plist>`;
 
-function pickRandom(list) {
-  return list[Math.floor(Math.random() * list.length)];
-}
-
-function buildFallbackQuotes() {
-  return QUOTE_CATEGORIES.map((category) => {
-    const picked = pickRandom(VI_QUOTES_BY_CATEGORY[category]);
-    return {
-      category,
-      quote: picked.quote,
-      attribution: picked.attribution
-    };
-  });
-}
-
 function parseBase64Image(raw) {
   if (!raw || typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -158,7 +122,15 @@ function parseBase64Image(raw) {
   return { mimeType: "image/jpeg", data: trimmed.replace(/\s+/g, "") };
 }
 
-async function callGeminiVision({ mode, prompt, imageBase64, jsonSchema }) {
+async function callGeminiVision({
+  mode,
+  systemInstruction,
+  prompt,
+  imageBase64,
+  jsonSchema,
+  temperature,
+  topP
+}) {
   if (!GEMINI_API_KEY) {
     lastAiStatus = { time: new Date().toISOString(), mode, ok: false, error: "Thieu GEMINI_API_KEY" };
     return null;
@@ -175,8 +147,9 @@ async function callGeminiVision({ mode, prompt, imageBase64, jsonSchema }) {
   ];
 
   const generationConfig = {
-    temperature: 0.9,
-    maxOutputTokens: jsonSchema ? 900 : 150
+    temperature: typeof temperature === "number" ? temperature : (jsonSchema ? 0.78 : 0.72),
+    topP: typeof topP === "number" ? topP : (jsonSchema ? 0.92 : 0.9),
+    maxOutputTokens: jsonSchema ? 900 : 180
   };
 
   if (GEMINI_MODEL.includes("2.5")) {
@@ -186,6 +159,15 @@ async function callGeminiVision({ mode, prompt, imageBase64, jsonSchema }) {
   if (jsonSchema) {
     generationConfig.responseMimeType = "application/json";
     generationConfig.responseSchema = jsonSchema;
+  }
+
+  const payload = {
+    contents: [{ role: "user", parts }],
+    generationConfig
+  };
+
+  if (systemInstruction) {
+    payload.system_instruction = { parts: [{ text: systemInstruction }] };
   }
 
   const controller = new AbortController();
@@ -199,10 +181,7 @@ async function callGeminiVision({ mode, prompt, imageBase64, jsonSchema }) {
         "Content-Type": "application/json",
         "x-goog-api-key": GEMINI_API_KEY
       },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig
-      }),
+      body: JSON.stringify(payload),
       signal: controller.signal
     });
 
@@ -246,16 +225,35 @@ async function callGeminiVision({ mode, prompt, imageBase64, jsonSchema }) {
 }
 
 async function generateAiBreakingNews(imageBase64) {
-  const prompt =
-    "Quan sát kỹ nội dung bức ảnh này và viết 1 tiêu đề bản tin thời sự tiếng Việt dài vừa phải (từ 8 đến 14 từ), hài hước, lầy lội kiểu phóng viên đưa tin Gen Z, bám sát đúng vật thể, bối cảnh hoặc hành động trong ảnh. " +
-    "Viết IN HOA hoàn toàn, không emoji, không dấu ngoặc kép, không viết chữ 'BREAKING NEWS:' ở đầu. Chỉ trả về đúng 1 dòng tiêu đề duy nhất.";
+  const prompt = [
+    "Xem kỹ bức ảnh này (vật thể, biểu cảm, ánh sáng, bối cảnh) và viết 1 tiêu đề tin nóng tiếng Việt thật duyên và khớp ảnh.",
+    "Học theo NHỊP ĐIỆU và ĐỘ TỰ NHIÊN của các ví dụ sau nhưng KHÔNG chép lại nguyên câu:",
+    "- Laptop/bàn học khuya: TRỰC TIẾP HIỆN TRƯỜNG MỘT ĐÊM CÀY CUỐC KHÔNG THẤY NGÀY MAI",
+    "- Cà phê/đồ ăn ngon: CHẤN ĐỘNG TOÀN CẦU KHI NGUỒN NĂNG LƯỢNG CHÍNH THỨC CẬP BẾN",
+    "- Giường ngủ/gấu bông: PHÓNG VIÊN GHI NHẬN TÍN HIỆU TỪ CHỐI RỜI KHỎI CHIẾC GIƯỜNG ÊM ÁI",
+    "- Đường phố/hoàng hôn/góc chill: TRỰC TIẾP HIỆN TRƯỜNG MỘT CHIẾC VIBE ĐIỆN ẢNH KHÔNG CẦN CHỈNH MÀU",
+    "- Ảnh thể thao/tranh tài: KHÔNG KHÍ CĂNG NHƯ DÂY ĐÀN KHI HAI ĐỐI THỦ CHÍNH THỨC CHẠM TRÁN",
+    "- Ảnh chân dung/gương: XÁC NHẬN NHÂN VẬT CHÍNH VỪA XUẤT HIỆN VỚI THẦN THÁI ĐẦY TỰ TIN",
+    "Đa dạng hóa cách mở đầu (TRỰC TIẾP HIỆN TRƯỜNG, PHÓNG VIÊN GHI NHẬN, CHẤN ĐỘNG, BẮT QUẢ TANG, XÁC NHẬN, KHÔNG KHÍ NÓNG DẦN, BẢN TIN ĐẶC BIỆT...).",
+    "Chỉ trả về đúng 1 dòng tiêu đề IN HOA duy nhất."
+  ].join("\n");
 
-  const raw = await callGeminiVision({ mode: "breaking_news", prompt, imageBase64 });
+  const raw = await callGeminiVision({
+    mode: "breaking_news",
+    systemInstruction: BREAKING_SYSTEM_INSTRUCTION,
+    prompt,
+    imageBase64,
+    temperature: 0.72,
+    topP: 0.9
+  });
   if (!raw) return null;
 
   const cleaned = raw
+    .split(/\r?\n/)[0]
     .replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, "")
     .replace(/^BREAKING\s*NEWS\s*[:\-–—]?\s*/i, "")
+    .replace(/^TIN\s*NÓNG\s*[:\-–—]?\s*/i, "")
+    .replace(/[.!?]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -264,10 +262,16 @@ async function generateAiBreakingNews(imageBase64) {
 }
 
 async function generateAiQuotes(imageBase64) {
-  const prompt =
-    "Quan sát kỹ chủ thể và tâm trạng bức ảnh này. Chọn đúng 5 câu trích dẫn, lời bài hát hoặc câu nói nổi tiếng bằng tiếng Việt (ngắn gọn tối đa 18 từ, hợp vibe Gen Z và liên quan tới nội dung ảnh), mỗi nhóm đúng 1 câu: " +
-    "pop_music, greek_philosophy, famous_modern_figures, film_and_tv, athlete. " +
-    "Không thêm dấu ngoặc kép thừa, trả về đúng JSON theo schema.";
+  const prompt = [
+    "Quan sát kỹ vibe, ánh sáng, biểu cảm và tình huống trong bức ảnh này.",
+    "Chọn đúng 5 câu thật khớp cảm xúc bức ảnh (ưu tiên hài nhẹ, đời thường, có gu mạng xã hội, tránh câu truyền cảm hứng sáo rỗng), mỗi nhóm đúng 1 câu từ 5 nguồn khác nhau:",
+    "- pop_music: câu lời bài hát V-Pop hoặc US-UK rất quen tai (nếu tiếng Anh hãy giữ ngắn hoặc dịch thật tự nhiên).",
+    "- greek_philosophy: ý tưởng triết học Hy Lạp ngắn gọn, nghe đời và thú vị với người trẻ ngày nay.",
+    "- famous_modern_figures: câu nói ngắn, sắc sảo của nhân vật hiện đại nổi tiếng.",
+    "- film_and_tv: câu thoại ngắn dễ nhớ từ phim, sitcom hoặc hoạt hình nổi tiếng.",
+    "- athlete: câu nói nổi tiếng, tinh thần cạnh tranh hoặc hài hước từ vận động viên.",
+    "Trả về đúng JSON theo schema."
+  ].join("\n");
 
   const jsonSchema = {
     type: "OBJECT",
@@ -288,7 +292,15 @@ async function generateAiQuotes(imageBase64) {
     required: ["quotes"]
   };
 
-  const raw = await callGeminiVision({ mode: "quote", prompt, imageBase64, jsonSchema });
+  const raw = await callGeminiVision({
+    mode: "quote",
+    systemInstruction: QUOTE_SYSTEM_INSTRUCTION,
+    prompt,
+    imageBase64,
+    jsonSchema,
+    temperature: 0.78,
+    topP: 0.92
+  });
   if (!raw) return null;
 
   try {
@@ -309,11 +321,7 @@ async function generateAiQuotes(imageBase64) {
 
     if (byCat.size === 0) return null;
 
-    return QUOTE_CATEGORIES.map((category) => {
-      if (byCat.has(category)) return byCat.get(category);
-      const fallback = pickRandom(VI_QUOTES_BY_CATEGORY[category]);
-      return { category, quote: fallback.quote, attribution: fallback.attribution };
-    });
+    return QUOTE_CATEGORIES.filter((category) => byCat.has(category)).map((category) => byCat.get(category));
   } catch (err) {
     lastAiStatus = { time: new Date().toISOString(), mode: "quote", ok: false, error: `JSON parse: ${err.message}` };
     return null;
@@ -461,29 +469,34 @@ app.post("/generateCaption", async (req, res) => {
 
     if (isQuote) {
       const aiQuotes = await generateAiQuotes(data.image_base64);
-      const quotes = aiQuotes || buildFallbackQuotes();
-      const quoteJson = JSON.stringify({ quotes });
+      if (!aiQuotes) {
+        return res.status(502).json({ result: { status: 502, data: {} } });
+      }
+      const quoteJson = JSON.stringify({ quotes: aiQuotes });
       return res.json({
         result: {
           status: 200,
           caption: quoteJson,
           text: quoteJson,
           content: quoteJson,
-          quotes,
+          quotes: aiQuotes,
           data: {
             caption: quoteJson,
             text: quoteJson,
             content: quoteJson,
             output: quoteJson,
             response: quoteJson,
-            quotes
+            quotes: aiQuotes
           }
         }
       });
     }
 
     const aiHeadline = await generateAiBreakingNews(data.image_base64);
-    const headline = "BREAKING NEWS: " + (aiHeadline || pickRandom(VI_BREAKING_NEWS));
+    if (!aiHeadline) {
+      return res.status(502).json({ result: { status: 502, data: {} } });
+    }
+    const headline = "BREAKING NEWS: " + aiHeadline;
     return res.json({
       result: {
         status: 200,
@@ -516,5 +529,5 @@ app.get("/dns.mobileconfig", (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Locket Photobooth server running on port ${PORT} (AI: ${GEMINI_API_KEY ? GEMINI_MODEL : "fallback"})`);
+  console.log(`Locket Photobooth server running on port ${PORT} (AI only: ${GEMINI_API_KEY ? GEMINI_MODEL : "missing key"})`);
 });
