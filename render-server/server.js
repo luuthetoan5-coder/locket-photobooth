@@ -13,11 +13,21 @@ app.use(express.json({ limit: "25mb" }));
 const PORT = process.env.PORT || 3000;
 const CANVAS_SIZE = 1080;
 const THUMB_SIZE = 240;
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+const AI_TIMEOUT_MS = 10000;
 
-const debugRecords = [];
 const framePngCache = new Map();
 const thumbPngCache = new Map();
 const resultCache = new Map();
+
+const QUOTE_CATEGORIES = [
+  "pop_music",
+  "greek_philosophy",
+  "famous_modern_figures",
+  "film_and_tv",
+  "athlete"
+];
 
 const VI_QUOTES_BY_CATEGORY = {
   pop_music: [
@@ -134,15 +144,8 @@ function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-function buildQuoteOptions() {
-  const categories = [
-    "pop_music",
-    "greek_philosophy",
-    "famous_modern_figures",
-    "film_and_tv",
-    "athlete"
-  ];
-  return categories.map((category) => {
+function buildFallbackQuotes() {
+  return QUOTE_CATEGORIES.map((category) => {
     const picked = pickRandom(VI_QUOTES_BY_CATEGORY[category]);
     return {
       category,
@@ -150,6 +153,166 @@ function buildQuoteOptions() {
       attribution: picked.attribution
     };
   });
+}
+
+function parseBase64Image(raw) {
+  if (!raw || typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.*)$/s.exec(trimmed);
+  if (match) {
+    return { mimeType: match[1], data: match[2].replace(/\s+/g, "") };
+  }
+  return { mimeType: "image/jpeg", data: trimmed.replace(/\s+/g, "") };
+}
+
+async function callGeminiVision({ prompt, imageBase64, jsonSchema }) {
+  if (!GEMINI_API_KEY) return null;
+  const parsedImg = parseBase64Image(imageBase64);
+  if (!parsedImg) return null;
+
+  const parts = [
+    { text: prompt },
+    { inline_data: { mime_type: parsedImg.mimeType, data: parsedImg.data } }
+  ];
+
+  const generationConfig = {
+    temperature: 0.9,
+    maxOutputTokens: jsonSchema ? 700 : 80
+  };
+
+  if (GEMINI_MODEL.includes("2.5")) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  if (jsonSchema) {
+    generationConfig.responseMimeType = "application/json";
+    generationConfig.responseSchema = jsonSchema;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`;
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": GEMINI_API_KEY
+      },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig
+      }),
+      signal: controller.signal
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => "");
+      console.error(`Gemini HTTP ${resp.status}: ${errText.slice(0, 200)}`);
+      return null;
+    }
+
+    const json = await resp.json();
+    const outParts =
+      json &&
+      json.candidates &&
+      json.candidates[0] &&
+      json.candidates[0].content &&
+      json.candidates[0].content.parts;
+
+    if (!Array.isArray(outParts)) return null;
+    const text = outParts
+      .map((p) => (p && typeof p.text === "string" ? p.text : ""))
+      .join("")
+      .trim();
+    return text || null;
+  } catch (err) {
+    console.error("Gemini error:", err.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function generateAiBreakingNews(imageBase64) {
+  const prompt =
+    "Quan sát kỹ nội dung bức ảnh này và viết 1 tiêu đề tin nóng tiếng Việt thật ngắn gọn (từ 4 đến 9 từ), hài hước, dí dỏm kiểu Gen Z, bám sát đúng vật thể hoặc hành động có trong ảnh. " +
+    "Viết IN HOA hoàn toàn, không dùng emoji, không ngoặc kép, không viết chữ 'BREAKING NEWS' hay 'TIN NÓNG:' ở đầu. Chỉ trả về duy nhất 1 dòng tiêu đề.";
+
+  const raw = await callGeminiVision({ prompt, imageBase64 });
+  if (!raw) return null;
+
+  const cleaned = raw
+    .replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, "")
+    .replace(/^(BREAKING\s*NEWS|TIN\s*NÓNG)\s*[:\-–—]?\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!cleaned || cleaned.length > 90) return null;
+  return cleaned.toUpperCase();
+}
+
+async function generateAiQuotes(imageBase64) {
+  const prompt =
+    "Quan sát kỹ chủ thể, bối cảnh và tâm trạng của bức ảnh này. Chọn đúng 5 câu trích dẫn, lời bài hát hoặc câu nói nổi tiếng bằng tiếng Việt (ngắn gọn, dễ hiểu, hợp vibe Gen Z và liên quan tinh tế tới nội dung ảnh), mỗi nhóm đúng 1 câu từ 5 nguồn khác nhau: " +
+    "pop_music (lời bài hát V-Pop/US-UK nổi tiếng), " +
+    "greek_philosophy (triết lý Hy Lạp ngắn gọn, dịch tiếng Việt tự nhiên), " +
+    "famous_modern_figures (người nổi tiếng hiện đại), " +
+    "film_and_tv (thoại phim hoặc series nổi tiếng), " +
+    "athlete (câu nói của vận động viên nổi tiếng). " +
+    "Mỗi câu tối đa 18 từ, không thêm dấu ngoặc kép thừa, trả về đúng JSON theo schema.";
+
+  const jsonSchema = {
+    type: "OBJECT",
+    properties: {
+      quotes: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            category: { type: "STRING", enum: QUOTE_CATEGORIES },
+            quote: { type: "STRING" },
+            attribution: { type: "STRING" }
+          },
+          required: ["category", "quote", "attribution"]
+        }
+      }
+    },
+    required: ["quotes"]
+  };
+
+  const raw = await callGeminiVision({ prompt, imageBase64, jsonSchema });
+  if (!raw) return null;
+
+  try {
+    const cleanJson = raw.replace(/^```json\s*|\s*```$/gi, "").trim();
+    const parsed = JSON.parse(cleanJson);
+    const list = parsed && Array.isArray(parsed.quotes) ? parsed.quotes : [];
+    const byCat = new Map();
+
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      const cat = String(item.category || "").trim();
+      const quote = String(item.quote || "").replace(/^["'“”]+|["'“”]+$/g, "").trim();
+      const attribution = String(item.attribution || "").trim();
+      if (QUOTE_CATEGORIES.includes(cat) && quote && attribution && !byCat.has(cat)) {
+        byCat.set(cat, { category: cat, quote, attribution });
+      }
+    }
+
+    if (byCat.size === 0) return null;
+
+    return QUOTE_CATEGORIES.map((category) => {
+      if (byCat.has(category)) return byCat.get(category);
+      const fallback = pickRandom(VI_QUOTES_BY_CATEGORY[category]);
+      return { category, quote: fallback.quote, attribution: fallback.attribution };
+    });
+  } catch (err) {
+    console.error("Parse AI quotes error:", err.message);
+    return null;
+  }
 }
 
 function getFramesCatalog() {
@@ -193,21 +356,17 @@ async function renderFramePng(frameId, slots, isThumb = false) {
 }
 
 app.get("/", (req, res) => {
-  res.json({ status: "ok", service: "locket-photobooth", frames: getFramesCatalog().length });
+  res.json({
+    status: "ok",
+    service: "locket-photobooth",
+    frames: getFramesCatalog().length,
+    ai_enabled: Boolean(GEMINI_API_KEY),
+    ai_model: GEMINI_API_KEY ? GEMINI_MODEL : null
+  });
 });
 
 app.get("/api/frames", (req, res) => {
   res.json(getFramesCatalog());
-});
-
-app.post("/debug-cfg", (req, res) => {
-  debugRecords.unshift({ time: new Date().toISOString(), data: req.body });
-  if (debugRecords.length > 30) debugRecords.pop();
-  res.json({ ok: true });
-});
-
-app.get("/debug-view", (req, res) => {
-  res.json({ count: debugRecords.length, records: debugRecords });
 });
 
 app.get("/frames/:filename", async (req, res) => {
@@ -285,7 +444,7 @@ app.get("/pb-result/:id", (req, res) => {
   res.send(buf);
 });
 
-app.post("/generateCaption", (req, res) => {
+app.post("/generateCaption", async (req, res) => {
   try {
     const body = req.body || {};
     const data = body.data && typeof body.data === "object" ? body.data : body;
@@ -295,7 +454,8 @@ app.post("/generateCaption", (req, res) => {
       (promptLower.includes("quote") && !promptLower.includes("breaking news"));
 
     if (isQuote) {
-      const quotes = buildQuoteOptions();
+      const aiQuotes = await generateAiQuotes(data.image_base64);
+      const quotes = aiQuotes || buildFallbackQuotes();
       const quoteJson = JSON.stringify({ quotes });
       return res.json({
         result: {
@@ -316,7 +476,8 @@ app.post("/generateCaption", (req, res) => {
       });
     }
 
-    const headline = "BREAKING NEWS: " + pickRandom(VI_BREAKING_NEWS);
+    const aiHeadline = await generateAiBreakingNews(data.image_base64);
+    const headline = "BREAKING NEWS: " + (aiHeadline || pickRandom(VI_BREAKING_NEWS));
     return res.json({
       result: {
         status: 200,
@@ -333,6 +494,7 @@ app.post("/generateCaption", (req, res) => {
       }
     });
   } catch (err) {
+    console.error("/generateCaption error:", err.message);
     return res.status(500).json({ result: { status: 500, data: {} } });
   }
 });
@@ -348,5 +510,5 @@ app.get("/dns.mobileconfig", (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Locket Photobooth server running on port ${PORT}`);
+  console.log(`Locket Photobooth server running on port ${PORT} (AI: ${GEMINI_API_KEY ? GEMINI_MODEL : "fallback"})`);
 });
