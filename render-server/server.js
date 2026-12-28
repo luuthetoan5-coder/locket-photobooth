@@ -1,3 +1,44 @@
+"use strict";
+
+const express = require("express");
+const sharp = require("sharp");
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+const { buildFrameSvg } = require("./frameTemplates");
+
+const app = express();
+app.use(express.json({ limit: "25mb" }));
+
+const PORT = process.env.PORT || 3000;
+const CANVAS_SIZE = 1080;
+const THUMB_SIZE = 240;
+
+const debugRecords = [];
+const framePngCache = new Map();
+const thumbPngCache = new Map();
+const resultCache = new Map();
+
+const VI_QUOTES = [
+  { text: "Mỗi ngày mới là một cơ hội để làm tốt hơn hôm qua.", author: "Khuyết danh" },
+  { text: "Chậm lại một nhịp để thấy mình vẫn đang đi đúng hướng.", author: "Khuyết danh" },
+  { text: "Giữ bình yên trong lòng giữa những ngày bận rộn nhất.", author: "Khuyết danh" },
+  { text: "Hôm nay không cố gắng, ngày mai sẽ phải vội vàng.", author: "Khuyết danh" },
+  { text: "Niềm vui nhỏ bé mỗi ngày tạo nên cuộc sống đáng nhớ.", author: "Khuyết danh" },
+  { text: "Cứ kiên trì bước tiếp, rồi mọi nỗ lực đều có kết quả.", author: "Khuyết danh" },
+  { text: "Sống trọn vẹn cho hiện tại là món quà tốt nhất cho bản thân.", author: "Khuyết danh" },
+  { text: "Khi bạn tập trung vào điều tích cực, mọi thứ sẽ nhẹ nhàng hơn.", author: "Khuyết danh" }
+];
+
+const VI_BREAKING_NEWS = [
+  "PHÁT HIỆN KHOẢNH KHẮC ĐẸP BẤT NGỜ",
+  "CẬP NHẬT NÓNG TRONG NGÀY HÔM NAY",
+  "GÓC CHỤP NÀY CỰC KỲ CUỐN HÚT",
+  "SỰ KIỆN ĐÁNG CHÚ Ý ĐANG DIỄN RA",
+  "BẢN TIN MỚI NHẤT TỪ CAMERA",
+  "XÁC NHẬN VỪA CÓ TẤM ẢNH CHẤT LƯỢNG"
+];
+
 const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -58,8 +99,194 @@ const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
 </dict>
 </plist>`;
 
+function pickRandom(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function getFramesCatalog() {
+  const candidates = [
+    path.join(__dirname, "..", "frames.json"),
+    path.join(__dirname, "frames.json")
+  ];
+  for (const filePath of candidates) {
+    if (fs.existsSync(filePath)) {
+      return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    }
+  }
+  return [];
+}
+
+function findFrameById(frameId) {
+  const categories = getFramesCatalog();
+  for (const cat of categories) {
+    const found = (cat.items || []).find((item) => item.id === frameId);
+    if (found) return found;
+  }
+  return null;
+}
+
+async function renderFramePng(frameId, slots, isThumb = false) {
+  const cacheKey = `${frameId}_${JSON.stringify(slots)}`;
+  if (isThumb && thumbPngCache.has(cacheKey)) return thumbPngCache.get(cacheKey);
+  if (!isThumb && framePngCache.has(cacheKey)) return framePngCache.get(cacheKey);
+
+  const svg = buildFrameSvg(frameId, slots);
+  const fullPng = await sharp(Buffer.from(svg)).png().toBuffer();
+  framePngCache.set(cacheKey, fullPng);
+
+  if (!isThumb) return fullPng;
+  const thumbPng = await sharp(fullPng)
+    .resize(THUMB_SIZE, THUMB_SIZE, { fit: "contain" })
+    .png()
+    .toBuffer();
+  thumbPngCache.set(cacheKey, thumbPng);
+  return thumbPng;
+}
+
+app.get("/", (req, res) => {
+  res.json({ status: "ok", service: "locket-photobooth", frames: getFramesCatalog().length });
+});
+
+app.get("/api/frames", (req, res) => {
+  res.json(getFramesCatalog());
+});
+
+app.post("/debug-cfg", (req, res) => {
+  debugRecords.unshift({ time: new Date().toISOString(), data: req.body });
+  if (debugRecords.length > 30) debugRecords.pop();
+  res.json({ ok: true });
+});
+
+app.get("/debug-view", (req, res) => {
+  res.json({ count: debugRecords.length, records: debugRecords });
+});
+
+app.get("/frames/:filename", async (req, res) => {
+  try {
+    const rawName = String(req.params.filename || "");
+    if (!/^[a-zA-Z0-9_-]+\.png$/i.test(rawName)) {
+      return res.status(400).send("Ten khung khong hop le");
+    }
+    const frameId = rawName.replace(/\.png$/i, "");
+    const frameItem = findFrameById(frameId);
+    if (!frameItem || frameItem.frameless) {
+      return res.status(404).send("Khong tim thay khung");
+    }
+    const isThumb = req.query.thumb === "1" || req.query.thumb === "true";
+    const pngBuf = await renderFramePng(frameId, frameItem.slots, isThumb);
+
+    res.set("Content-Type", "image/png");
+    res.set("Cache-Control", "public, max-age=86400");
+    return res.send(pngBuf);
+  } catch (err) {
+    return res.status(500).send(err.message);
+  }
+});
+
+app.post("/compose", async (req, res) => {
+  try {
+    const { frameId = "noel_doodle", photos = [] } = req.body || {};
+    if (!Array.isArray(photos) || photos.length === 0) {
+      return res.status(400).json({ ok: false, error: "Thieu anh dau vao" });
+    }
+    const frameItem = findFrameById(frameId);
+    const slots = (frameItem && frameItem.slots) || [{ x: 0, y: 0, w: 1, h: 1 }];
+    const decoded = photos.map((p) =>
+      Buffer.from(String(p).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "").trim(), "base64")
+    );
+
+    const composites = [];
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i];
+      const src = decoded[i] || decoded[decoded.length - 1];
+      const buf = await sharp(src)
+        .rotate()
+        .resize(Math.max(1, Math.round(s.w * CANVAS_SIZE)), Math.max(1, Math.round(s.h * CANVAS_SIZE)), { fit: "cover" })
+        .png()
+        .toBuffer();
+      composites.push({ input: buf, left: Math.round(s.x * CANVAS_SIZE), top: Math.round(s.y * CANVAS_SIZE) });
+    }
+
+    if (frameItem && !frameItem.frameless) {
+      const overlay = await renderFramePng(frameId, slots, false);
+      composites.push({ input: overlay, left: 0, top: 0 });
+    }
+
+    const finalJpg = await sharp({
+      create: { width: CANVAS_SIZE, height: CANVAS_SIZE, channels: 4, background: { r: 18, g: 18, b: 20, alpha: 1 } }
+    })
+      .composite(composites)
+      .jpeg({ quality: 92 })
+      .toBuffer();
+
+    const id = crypto.randomBytes(16).toString("hex") + ".jpg";
+    resultCache.set(id, finalJpg);
+    if (resultCache.size > 50) resultCache.delete(resultCache.keys().next().value);
+
+    res.json({ ok: true, id, url: `https://locket-photobooth.onrender.com/pb-result/${id}` });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.get("/pb-result/:id", (req, res) => {
+  const buf = resultCache.get(req.params.id);
+  if (!buf) return res.status(404).send("Not found");
+  res.set("Content-Type", "image/jpeg");
+  res.send(buf);
+});
+
+app.post("/generateCaption", (req, res) => {
+  try {
+    const body = req.body || {};
+    const data = body.data && typeof body.data === "object" ? body.data : body;
+    const rawType = String(
+      data.type || data.caption_type || data.overlay_id || data.style || ""
+    ).toLowerCase();
+
+    if (rawType.includes("breaking") || rawType.includes("news")) {
+      const headline = pickRandom(VI_BREAKING_NEWS);
+      return res.json({
+        result: {
+          status: 200,
+          data: {
+            caption: headline,
+            text: headline,
+            headline: headline,
+            type: "breaking_news"
+          }
+        }
+      });
+    }
+
+    const q = pickRandom(VI_QUOTES);
+    return res.json({
+      result: {
+        status: 200,
+        data: {
+          caption: q.text,
+          text: q.text,
+          quote: q.text,
+          author: q.author,
+          type: "quote"
+        }
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ result: { status: 500, data: {} } });
+  }
+});
+
+app.post("/createFilter", (req, res) => {
+  res.json({ result: { status: 200, data: {} } });
+});
+
 app.get("/dns.mobileconfig", (req, res) => {
   res.set("Content-Type", "application/x-apple-aspen-config");
   res.set("Content-Disposition", 'attachment; filename="Locket_AntiRevoke.mobileconfig"');
   res.send(DNS_MOBILECONFIG_XML);
+});
+
+app.listen(PORT, () => {
+  console.log(`Locket Photobooth server running on port ${PORT}`);
 });
