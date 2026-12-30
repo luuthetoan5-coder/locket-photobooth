@@ -20,16 +20,19 @@ const NEXTDNS_API_KEY = (process.env.NEXTDNS_API_KEY || "").trim();
 const DNS_ADMIN_KEY = (process.env.DNS_ADMIN_KEY || "").trim();
 const DEFAULT_NEXTDNS_ID = (process.env.DEFAULT_NEXTDNS_ID || "b5e595").trim();
 const AI_TIMEOUT_MS = 15000;
+const PB_SESSION_TTL_MS = 3 * 60 * 1000;
 
 const framePngCache = new Map();
 const thumbPngCache = new Map();
 const resultCache = new Map();
 const ipProfileLock = new Map();
+const photoboothSessions = new Map();
 let lastAiStatus = { time: null, mode: null, ok: null, error: null };
 let lastPhotoboothStatus = {
   time: null,
   endpoint: null,
   frameId: null,
+  step: null,
   photosCount: 0,
   ok: null,
   keys: [],
@@ -92,6 +95,54 @@ function getClientIp(req) {
 
 function getIpTag(ip) {
   return "SESSION_" + crypto.createHash("sha256").update(ip).digest("hex").slice(0, 10).toUpperCase();
+}
+
+function getLocketUserKey(req, data) {
+  const auth = String(req.headers.authorization || "").trim();
+  const token = auth.replace(/^Bearer\s+/i, "").trim();
+  if (token && token.split(".").length === 3) {
+    try {
+      const payloadB64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const parsed = JSON.parse(Buffer.from(payloadB64, "base64").toString("utf8"));
+      const uid = parsed.user_id || parsed.sub || parsed.uid;
+      if (uid) return `uid:${uid}`;
+    } catch (_) {}
+  }
+  if (data && (data.user_id || data.uid)) {
+    return `uid:${data.user_id || data.uid}`;
+  }
+  if (token) {
+    return "tok:" + crypto.createHash("sha256").update(token).digest("hex").slice(0, 16);
+  }
+  return "ip:" + getClientIp(req);
+}
+
+function buildPendingSlotSvg(width, height, slotNumber, isNext) {
+  const w = Math.max(1, Math.round(width));
+  const h = Math.max(1, Math.round(height));
+  const minSide = Math.min(w, h);
+  const numSize = Math.max(28, Math.round(minSide * 0.24));
+  const subSize = Math.max(16, Math.round(minSide * 0.085));
+  const numY = isNext ? Math.round(h * 0.46) : Math.round(h * 0.52);
+  const subY = Math.round(numY + numSize * 0.72);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  <rect width="${w}" height="${h}" fill="#f3f4f6" />
+  <text x="50%" y="${numY}" text-anchor="middle" dominant-baseline="middle"
+        font-family="DejaVu Sans, Noto Sans, Arial, sans-serif" font-weight="700"
+        font-size="${numSize}" fill="#9ca3af">${slotNumber}</text>
+  ${isNext ? `<text x="50%" y="${subY}" text-anchor="middle" dominant-baseline="middle"
+        font-family="DejaVu Sans, Noto Sans, Arial, sans-serif" font-weight="600"
+        font-size="${subSize}" fill="#6b7280">Chụp tiếp</text>` : ""}
+</svg>`;
+}
+
+function cleanupExpiredPhotoboothSessions(now) {
+  for (const [key, sess] of photoboothSessions.entries()) {
+    if (!sess || now - sess.updatedAt > PB_SESSION_TTL_MS) {
+      photoboothSessions.delete(key);
+    }
+  }
 }
 
 function buildFullDnsMobileConfig({ profileId, displayName }) {
@@ -879,6 +930,7 @@ app.post("/compose", async (req, res) => {
         time: new Date().toISOString(),
         endpoint: "/compose",
         frameId,
+        step: null,
         photosCount: 0,
         ok: false,
         keys,
@@ -925,6 +977,7 @@ app.post("/compose", async (req, res) => {
       time: new Date().toISOString(),
       endpoint: "/compose",
       frameId,
+      step: `${photos.length}/${slots.length}`,
       photosCount: photos.length,
       ok: true,
       keys,
@@ -938,6 +991,7 @@ app.post("/compose", async (req, res) => {
       time: new Date().toISOString(),
       endpoint: "/compose",
       frameId: body.frameId || null,
+      step: null,
       photosCount: Array.isArray(body.photos) ? body.photos.length : 0,
       ok: false,
       keys,
@@ -1039,6 +1093,7 @@ app.post("/generateFilteredImage", async (req, res) => {
         time: new Date().toISOString(),
         endpoint: "/generateFilteredImage",
         frameId: null,
+        step: null,
         photosCount: 0,
         ok: false,
         keys,
@@ -1064,6 +1119,7 @@ app.post("/generateFilteredImage", async (req, res) => {
         time: new Date().toISOString(),
         endpoint: "/generateFilteredImage",
         frameId: frameItem.id,
+        step: null,
         photosCount: 0,
         ok: false,
         keys,
@@ -1074,16 +1130,74 @@ app.post("/generateFilteredImage", async (req, res) => {
     }
 
     const slots = frameItem.slots || [{ x: 0, y: 0, w: 1, h: 1 }];
-    const composites = [];
-    for (let i = 0; i < slots.length; i++) {
-      const s = slots[i];
-      const src = decoded[i] || decoded[decoded.length - 1];
-      const buf = await sharp(src)
+    const totalSlots = slots.length;
+    const now = Date.now();
+    cleanupExpiredPhotoboothSessions(now);
+    const userKey = getLocketUserKey(req, data);
+
+    let photosToUse = [];
+    if (totalSlots <= 1 || decoded.length >= totalSlots) {
+      photosToUse = decoded.slice(0, totalSlots);
+      photoboothSessions.delete(userKey);
+    } else {
+      const compactPhoto = await sharp(decoded[0])
         .rotate()
-        .resize(Math.max(1, Math.round(s.w * CANVAS_SIZE)), Math.max(1, Math.round(s.h * CANVAS_SIZE)), { fit: "cover" })
-        .png()
+        .resize(CANVAS_SIZE, CANVAS_SIZE, { fit: "inside", withoutEnlargement: true })
+        .jpeg({ quality: 88 })
         .toBuffer();
-      composites.push({ input: buf, left: Math.round(s.x * CANVAS_SIZE), top: Math.round(s.y * CANVAS_SIZE) });
+      const photoHash = crypto.createHash("md5").update(compactPhoto).digest("hex");
+      const existing = photoboothSessions.get(userKey);
+
+      if (
+        existing &&
+        existing.frameId === frameItem.id &&
+        now - existing.updatedAt <= PB_SESSION_TTL_MS &&
+        existing.photos.length < totalSlots
+      ) {
+        if (existing.lastHash === photoHash && now - existing.updatedAt < 10000) {
+          photosToUse = existing.photos;
+        } else {
+          photosToUse = [...existing.photos, compactPhoto];
+        }
+      } else {
+        photosToUse = [compactPhoto];
+      }
+
+      if (photosToUse.length >= totalSlots) {
+        photoboothSessions.delete(userKey);
+      } else {
+        photoboothSessions.set(userKey, {
+          frameId: frameItem.id,
+          photos: photosToUse,
+          lastHash: photoHash,
+          updatedAt: now
+        });
+        if (photoboothSessions.size > 60) {
+          photoboothSessions.delete(photoboothSessions.keys().next().value);
+        }
+      }
+    }
+
+    const composites = [];
+    for (let i = 0; i < totalSlots; i++) {
+      const s = slots[i];
+      const slotW = Math.max(1, Math.round(s.w * CANVAS_SIZE));
+      const slotH = Math.max(1, Math.round(s.h * CANVAS_SIZE));
+      const left = Math.round(s.x * CANVAS_SIZE);
+      const top = Math.round(s.y * CANVAS_SIZE);
+
+      if (i < photosToUse.length) {
+        const buf = await sharp(photosToUse[i])
+          .rotate()
+          .resize(slotW, slotH, { fit: "cover" })
+          .png()
+          .toBuffer();
+        composites.push({ input: buf, left, top });
+      } else {
+        const placeholderSvg = buildPendingSlotSvg(slotW, slotH, i + 1, i === photosToUse.length);
+        const placeholderBuf = await sharp(Buffer.from(placeholderSvg)).png().toBuffer();
+        composites.push({ input: placeholderBuf, left, top });
+      }
     }
 
     if (!frameItem.frameless) {
@@ -1107,7 +1221,8 @@ app.post("/generateFilteredImage", async (req, res) => {
       time: new Date().toISOString(),
       endpoint: "/generateFilteredImage",
       frameId: frameItem.id,
-      photosCount: decoded.length,
+      step: `${photosToUse.length}/${totalSlots}`,
+      photosCount: photosToUse.length,
       ok: true,
       keys,
       preview,
@@ -1136,6 +1251,7 @@ app.post("/generateFilteredImage", async (req, res) => {
       time: new Date().toISOString(),
       endpoint: "/generateFilteredImage",
       frameId: null,
+      step: null,
       photosCount: 0,
       ok: false,
       keys,
@@ -1153,6 +1269,7 @@ app.post("/createFilter", (req, res) => {
     time: new Date().toISOString(),
     endpoint: "/createFilter",
     frameId: data.filter_id || data.frameId || null,
+    step: null,
     photosCount: 0,
     ok: false,
     keys: Object.keys(data),
