@@ -1,6 +1,6 @@
 #!name=Locket Gold, Photobooth & Captions
 #!desc=Locket Gold, quay/up video 60s, full bộ Caption (Quote & Breaking News tự chủ) và 17 khung Photobooth trên Render cá nhân.
-#!version=6.1.6
+#!version=6.1.7
 #!system=ios
 
 [General]
@@ -29,8 +29,8 @@ My_Locket_RC_Bak = type=http-response, pattern=^https:\/\/api\.rc-backup\.com\/.
 # --- 3. Custom Caption khi đăng ảnh ---
 My_Locket_Moment = type=http-request, pattern=^https:\/\/(api\.locketcamera\.com|us-central1-locket-4252a\.cloudfunctions\.net)\/postMomentV2(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_moment.js?v=3.0, requires-body=1, max-size=-1, timeout=30
 
-# --- 4. Ghép ảnh Photobooth về Render cá nhân (chỉ pha http-request) ---
-My_Locket_PB_Req = type=http-request, pattern=^https?:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=3.1, requires-body=1, max-size=-1, timeout=60
+# --- 4. Photobooth đã chuyển sang URL Rewrite 307 trực tiếp về Render ---
+# My_Locket_PB_Req = type=http-request, pattern=^https?:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateFilteredImage(?:\?.*)?$, script-path=https://raw.githubusercontent.com/luuthetoan5-coder/locket-photobooth/main/locket_photobooth.js?v=3.1, requires-body=1, max-size=-1, timeout=60
 
 [Header Rewrite]
 ^https?:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/.*)?\/?) header-del X-RevenueCat-ETag
@@ -50,6 +50,7 @@ My_Locket_PB_Req = type=http-request, pattern=^https?:\/\/(?:us-central1-locket-
 
 [URL Rewrite]
 ^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateCaption(?:\?.*)?$ https://locket-photobooth.onrender.com/generateCaption 307
+^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?generateFilteredImage(?:\?.*)?$ https://locket-photobooth.onrender.com/generateFilteredImage 307
 # ^https:\/\/(?:us-central1-locket-4252a\.cloudfunctions\.net|api\.locketcamera\.com)\/(?:[^?#]*\/)?createFilter(?:\?.*)?$ https://locket-photobooth.onrender.com/createFilter 307
 ^https:\/\/api\.locketcamera\.com\/media\/pb-result\/([a-f0-9]{32}\.jpg(?:\?[^\s#]*)?)$ https://locket-photobooth.onrender.com/pb-result/$1 302
 
@@ -59,7 +60,7 @@ DOMAIN,firebaseremoteconfigrealtime.googleapis.com,REJECT
 
 # Chặn UDP cho Locket để ép đi qua MITM
 AND,((DOMAIN,api.locketcamera.com), (PROTOCOL,UDP)),REJECT
-AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions.net), (PROTOCOL,UDP)),REJECT
+AND,((DOMAIN,us-central1-locket-4252a.cloudfunctions\.net), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,firebaseremoteconfig.googleapis.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api.revenuecat.com), (PROTOCOL,UDP)),REJECT
 AND,((DOMAIN,api.rc-backup.com), (PROTOCOL,UDP)),REJECT
