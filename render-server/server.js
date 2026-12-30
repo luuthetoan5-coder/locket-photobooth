@@ -8,6 +8,7 @@ const path = require("path");
 const { buildFrameSvg } = require("./frameTemplates");
 
 const app = express();
+app.set("trust proxy", true);
 app.use(express.json({ limit: "25mb" }));
 
 const PORT = process.env.PORT || 3000;
@@ -15,12 +16,32 @@ const CANVAS_SIZE = 1080;
 const THUMB_SIZE = 240;
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
 const GEMINI_MODEL = (process.env.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
+const NEXTDNS_API_KEY = (process.env.NEXTDNS_API_KEY || "").trim();
+const DNS_ADMIN_KEY = (process.env.DNS_ADMIN_KEY || "").trim();
+const DEFAULT_NEXTDNS_ID = (process.env.DEFAULT_NEXTDNS_ID || "b5e595").trim();
 const AI_TIMEOUT_MS = 15000;
 
 const framePngCache = new Map();
 const thumbPngCache = new Map();
 const resultCache = new Map();
+const ipProfileLock = new Map();
 let lastAiStatus = { time: null, mode: null, ok: null, error: null };
+let lastPhotoboothStatus = {
+  time: null,
+  endpoint: null,
+  frameId: null,
+  photosCount: 0,
+  ok: null,
+  keys: [],
+  error: null
+};
+
+const DNS_BLOCK_DOMAINS = [
+  "revenuecat.com",
+  "rc-backup.com",
+  "firebaseremoteconfig.googleapis.com",
+  "firebaseremoteconfigrealtime.googleapis.com"
+];
 
 const QUOTE_CATEGORIES = [
   "pop_music",
@@ -51,7 +72,36 @@ const QUOTE_SYSTEM_INSTRUCTION = [
   "- Luôn trả về đúng JSON khớp schema gồm đúng 5 mục ứng với 5 category."
 ].join("\n");
 
-const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
+function escapeXml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function getClientIp(req) {
+  const xff = req.headers["x-forwarded-for"];
+  if (typeof xff === "string" && xff.trim()) {
+    return xff.split(",")[0].trim();
+  }
+  return String(req.ip || req.socket.remoteAddress || "unknown").replace(/^::ffff:/, "");
+}
+
+function getIpTag(ip) {
+  return "SESSION_" + crypto.createHash("sha256").update(ip).digest("hex").slice(0, 10).toUpperCase();
+}
+
+function buildFullDnsMobileConfig({ profileId, displayName }) {
+  const safeId = /^[a-zA-Z0-9]{4,16}$/.test(profileId) ? profileId : DEFAULT_NEXTDNS_ID;
+  const cleanName = String(displayName || "").trim().slice(0, 40);
+  const label = cleanName ? `Locket Gold DNS - ${cleanName}` : `Locket Gold DNS (${safeId})`;
+  const xmlLabel = escapeXml(label);
+  const uuid1 = crypto.randomUUID().toUpperCase();
+  const uuid2 = crypto.randomUUID().toUpperCase();
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -62,30 +112,26 @@ const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
       <dict>
         <key>DNSProtocol</key>
         <string>HTTPS</string>
-        <key>ServerURL</key>
-        <string>https://dns.nextdns.io/b5e595</string>
-        <key>SupplementalMatchDomains</key>
+        <key>ServerAddresses</key>
         <array>
-          <string>revenuecat.com</string>
-          <string>api.revenuecat.com</string>
-          <string>app.revenuecat.com</string>
-          <string>e.revenuecat.com</string>
-          <string>rc-backup.com</string>
-          <string>api.rc-backup.com</string>
-          <string>firebaseremoteconfig.googleapis.com</string>
-          <string>firebaseremoteconfigrealtime.googleapis.com</string>
+          <string>45.90.28.0</string>
+          <string>45.90.30.0</string>
+          <string>2a07:a8c0::</string>
+          <string>2a07:a8c1::</string>
         </array>
+        <key>ServerURL</key>
+        <string>https://dns.nextdns.io/${safeId}</string>
       </dict>
       <key>PayloadDescription</key>
-      <string>Split DNS chặn thu hồi Locket Gold và giữ cấu hình Caption/Photobooth qua NextDNS cá nhân.</string>
+      <string>Full DNS NextDNS chống thu hồi Locket Gold và giữ cấu hình ổn định trên Wi-Fi/4G.</string>
       <key>PayloadDisplayName</key>
-      <string>Locket Gold Anti-Revoke DNS</string>
+      <string>${xmlLabel}</string>
       <key>PayloadIdentifier</key>
-      <string>com.luuthetoan.locket.dns.antirevoke</string>
+      <string>com.luuthetoan.locket.dns.${safeId}</string>
       <key>PayloadType</key>
       <string>com.apple.dnsSettings.managed</string>
       <key>PayloadUUID</key>
-      <string>A1E4F820-3C7B-4D19-9E5A-100000000002</string>
+      <string>${uuid2}</string>
       <key>PayloadVersion</key>
       <integer>1</integer>
       <key>ProhibitDisablement</key>
@@ -93,23 +139,330 @@ const DNS_MOBILECONFIG_XML = `<?xml version="1.0" encoding="UTF-8"?>
     </dict>
   </array>
   <key>PayloadDescription</key>
-  <string>Hồ sơ Split DNS cá nhân chống thu hồi Locket Gold &amp; giữ cấu hình Firebase (chỉ áp dụng cho 8 tên miền liên quan).</string>
+  <string>Hồ sơ Full DNS cá nhân (Profile ID: ${safeId}) chống thu hồi Locket Gold.</string>
   <key>PayloadDisplayName</key>
-  <string>Locket Gold DNS (Cá nhân)</string>
+  <string>${xmlLabel}</string>
   <key>PayloadIdentifier</key>
-  <string>com.luuthetoan.locket.profile.dns</string>
+  <string>com.luuthetoan.locket.profile.${safeId}</string>
   <key>PayloadOrganization</key>
-  <string>Personal Config</string>
+  <string>Locket DNS Console</string>
   <key>PayloadRemovalDisallowed</key>
   <false/>
   <key>PayloadType</key>
   <string>Configuration</string>
   <key>PayloadUUID</key>
-  <string>A1E4F820-3C7B-4D19-9E5A-100000000001</string>
+  <string>${uuid1}</string>
   <key>PayloadVersion</key>
   <integer>1</integer>
 </dict>
 </plist>`;
+}
+
+async function createNextDnsProfile(displayName) {
+  if (!NEXTDNS_API_KEY) {
+    throw new Error("Server chưa cấu hình biến môi trường NEXTDNS_API_KEY trên Render.");
+  }
+
+  const headers = {
+    "Content-Type": "application/json",
+    "X-Api-Key": NEXTDNS_API_KEY
+  };
+
+  const createResp = await fetch("https://api.nextdns.io/profiles", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      name: `Locket - ${displayName}`
+    })
+  });
+
+  if (!createResp.ok) {
+    const errBody = await createResp.text().catch(() => "");
+    throw new Error(`NextDNS từ chối tạo hồ sơ (HTTP ${createResp.status}): ${errBody.slice(0, 160)}`);
+  }
+
+  const created = await createResp.json();
+  const profileId = created && created.data && created.data.id;
+  if (!profileId) {
+    throw new Error("Không nhận được Profile ID từ NextDNS API.");
+  }
+
+  let blockedCount = 0;
+  for (const domain of DNS_BLOCK_DOMAINS) {
+    const denyResp = await fetch(`https://api.nextdns.io/profiles/${encodeURIComponent(profileId)}/denylist`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ id: domain, active: true })
+    });
+    if (denyResp.ok) {
+      blockedCount += 1;
+    }
+  }
+
+  if (blockedCount < DNS_BLOCK_DOMAINS.length) {
+    throw new Error(`Chỉ chặn được ${blockedCount}/${DNS_BLOCK_DOMAINS.length} tên miền trên hồ sơ ${profileId}.`);
+  }
+
+  await fetch(`https://api.nextdns.io/profiles/${encodeURIComponent(profileId)}/settings/logs`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ enabled: false })
+  }).catch(() => {});
+
+  return {
+    profileId,
+    displayName,
+    blockedCount,
+    totalDomains: DNS_BLOCK_DOMAINS.length
+  };
+}
+
+function buildDnsConsoleHtml(ipTag, existingRecord) {
+  const existingJson = JSON.stringify(existingRecord || null).replace(/</g, "\\u003c");
+  return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NextDNS // Locket DNS Console</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #052e16 0%, #020b06 60%, #000000 100%);
+      color: #d1fae5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px 14px;
+    }
+    .panel {
+      width: 100%;
+      max-width: 680px;
+      background: rgba(3, 18, 10, 0.92);
+      border: 1px solid #16a34a;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 0 32px rgba(22, 163, 74, 0.22);
+    }
+    .cmd { font-size: 12px; color: #4ade80; opacity: 0.85; margin-bottom: 10px; }
+    h1 { font-size: 20px; color: #22c55e; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .sub { font-size: 13px; color: #86efac; margin-bottom: 18px; line-height: 1.5; }
+    .box {
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      background: rgba(6, 36, 18, 0.65);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .box.dashed { border-style: dashed; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid #22c55e;
+      background: rgba(22, 163, 74, 0.18);
+      color: #4ade80;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .modes { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 16px; font-size: 13px; }
+    .modes label { display: flex; align-items: center; gap: 7px; cursor: pointer; color: #bbf7d0; }
+    .modes input { accent-color: #22c55e; width: 16px; height: 16px; }
+    .field-label { display: block; font-size: 12px; color: #4ade80; margin-bottom: 7px; font-weight: 700; }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 9px;
+      border: 1px solid #16a34a;
+      background: #021208;
+      color: #ecfdf5;
+      font-family: inherit;
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    input:focus { border-color: #4ade80; box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.25); }
+    button, .dl-btn {
+      display: inline-block;
+      width: 100%;
+      text-align: center;
+      text-decoration: none;
+      padding: 13px 16px;
+      border-radius: 9px;
+      border: 1px solid #22c55e;
+      background: #064e27;
+      color: #ecfdf5;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover, .dl-btn:hover { background: #15803d; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .dl-btn { background: #16a34a; color: #021208; margin-top: 12px; }
+    .dl-btn:hover { background: #4ade80; }
+    .status { margin-top: 16px; display: none; }
+    .status.show { display: block; }
+    .err { border-color: #ef4444; background: rgba(69, 10, 10, 0.75); color: #fecaca; }
+    .hint { font-size: 12px; color: #86efac; margin-top: 10px; line-height: 1.6; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="cmd">ROOT@LOCKET-DNS:~# ./nextdns_profile_console --full-dns --no-logs</div>
+    <h1>NEXTDNS // LOCKET FULL-DNS CONSOLE</h1>
+    <div class="sub">Khởi tạo hồ sơ Full DNS NextDNS riêng biệt, tự động bật chặn 4/4 tên miền chống thu hồi Gold và tắt lưu nhật ký truy cập.</div>
+
+    <div class="modes">
+      <label><input type="radio" name="mode" value="guest" checked /> Chế độ Khách (1 lần / IP)</label>
+      <label><input type="radio" name="mode" value="admin" /> Chế độ Quản trị (Admin)</label>
+    </div>
+
+    <div class="box row">
+      <div>TRẠNG THÁI: <span class="badge" id="modeBadge">GUEST MODE (1 LẦN / IP)</span></div>
+      <div>IP XÁC THỰC: <strong style="color:#4ade80">${ipTag}</strong></div>
+    </div>
+
+    <div class="box dashed" id="ipNotice">
+      Nhập tên Locket hoặc tên của bạn bên dưới để tạo hồ sơ Full DNS riêng (mỗi IP mặc định cấp 1 hồ sơ duy nhất).
+    </div>
+
+    <div id="adminWrap" class="hidden">
+      <label class="field-label" for="adminKey">MÃ QUẢN TRỊ (DNS_ADMIN_KEY):</label>
+      <input type="password" id="adminKey" placeholder="Nhập mã quản trị để tạo không giới hạn..." />
+    </div>
+
+    <label class="field-label" for="nameInput">NHẬP TÊN LOCKET CỦA BẠN:</label>
+    <input type="text" id="nameInput" maxlength="40" placeholder="VD: Minh Anh, Văn Trường..." />
+
+    <button id="createBtn" type="button">KHỞI TẠO HỒ SƠ FULL DNS &amp; TẠO LINK CÀI ĐẶT</button>
+
+    <div id="resultBox" class="box status"></div>
+  </div>
+
+  <script>
+    var existingRecord = ${existingJson};
+    var modeRadios = document.querySelectorAll('input[name="mode"]');
+    var adminWrap = document.getElementById('adminWrap');
+    var modeBadge = document.getElementById('modeBadge');
+    var ipNotice = document.getElementById('ipNotice');
+    var nameInput = document.getElementById('nameInput');
+    var adminKeyInput = document.getElementById('adminKey');
+    var createBtn = document.getElementById('createBtn');
+    var resultBox = document.getElementById('resultBox');
+
+    function getSelectedMode() {
+      for (var i = 0; i < modeRadios.length; i++) {
+        if (modeRadios[i].checked) return modeRadios[i].value;
+      }
+      return 'guest';
+    }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderResult(data) {
+      resultBox.className = 'box status show';
+      var reusedNote = data.reused
+        ? '<div style="color:#fde047;margin-bottom:8px;">IP này đã tạo hồ sơ trước đó — đang hiển thị lại hồ sơ đã cấp:</div>'
+        : '<div style="color:#4ade80;margin-bottom:8px;">Khởi tạo thành công hồ sơ Full DNS riêng!</div>';
+      resultBox.innerHTML =
+        reusedNote +
+        '<div><strong>Tên hồ sơ:</strong> Locket - ' + escapeHtml(data.displayName) + '</div>' +
+        '<div><strong>Profile ID:</strong> <code>' + escapeHtml(data.profileId) + '</code></div>' +
+        '<div><strong>Trạng thái chặn:</strong> ' + data.blockedCount + '/' + data.totalDomains + ' tên miền chuẩn (Đã tắt Logs)</div>' +
+        '<a class="dl-btn" href="' + escapeHtml(data.downloadUrl) + '">TẢI &amp; CÀI HỒ SƠ FULL DNS (MỞ BẰNG SAFARI)</a>' +
+        '<div class="hint">' +
+        '<strong>Hướng dẫn cài trên iPhone:</strong><br/>' +
+        '1. Đảm bảo đã kích Gold xong bằng Shadowrocket và vuốt tắt hẳn Locket.<br/>' +
+        '2. Bấm nút màu xanh trên bằng <strong>Safari</strong> &rarr; chọn <strong>Cho phép</strong>.<br/>' +
+        '3. Vào <strong>Cài đặt &rarr; Đã tải về hồ sơ &rarr; Cài đặt</strong>.<br/>' +
+        '4. Vào <strong>Cài đặt &rarr; Cài đặt chung &rarr; VPN &amp; Quản lý thiết bị &rarr; DNS</strong> &rarr; tích chọn hồ sơ vừa cài rồi mới tắt Shadowrocket.' +
+        '</div>';
+    }
+
+    function updateModeUi() {
+      var mode = getSelectedMode();
+      if (mode === 'admin') {
+        adminWrap.classList.remove('hidden');
+        modeBadge.textContent = 'ADMIN MODE (KHÔNG GIỚI HẠN)';
+        ipNotice.textContent = 'Chế độ quản trị bỏ qua khóa IP, cho phép tạo nhiều hồ sơ liên tiếp cho bạn bè.';
+      } else {
+        adminWrap.classList.add('hidden');
+        modeBadge.textContent = 'GUEST MODE (1 LẦN / IP)';
+        ipNotice.textContent = existingRecord
+          ? 'IP này đã nhận 1 hồ sơ (ID: ' + existingRecord.profileId + '). Bạn có thể tải lại hồ sơ bên dưới.'
+          : 'Nhập tên Locket hoặc tên của bạn bên dưới để tạo hồ sơ Full DNS riêng (mỗi IP mặc định cấp 1 hồ sơ duy nhất).';
+      }
+    }
+
+    for (var i = 0; i < modeRadios.length; i++) {
+      modeRadios[i].addEventListener('change', updateModeUi);
+    }
+
+    if (existingRecord) {
+      updateModeUi();
+      renderResult(existingRecord);
+    }
+
+    createBtn.addEventListener('click', function () {
+      var mode = getSelectedMode();
+      var name = nameInput.value.trim();
+      var adminKey = adminKeyInput.value.trim();
+
+      if (!name) {
+        resultBox.className = 'box status show err';
+        resultBox.textContent = 'Vui lòng nhập tên Locket của bạn trước khi tạo.';
+        return;
+      }
+
+      createBtn.disabled = true;
+      createBtn.textContent = 'ĐANG GỌI API NEXTDNS & NẠP DANH SÁCH CHẶN...';
+      resultBox.className = 'box status';
+
+      fetch('/api/dns/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name, mode: mode, adminKey: adminKey })
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          if (!res.ok || !res.data.ok) {
+            resultBox.className = 'box status show err';
+            resultBox.textContent = (res.data && res.data.error) || 'Không thể tạo hồ sơ NextDNS.';
+            return;
+          }
+          if (mode !== 'admin') {
+            existingRecord = res.data;
+            updateModeUi();
+          }
+          renderResult(res.data);
+        })
+        .catch(function (err) {
+          resultBox.className = 'box status show err';
+          resultBox.textContent = 'Lỗi kết nối server: ' + err.message;
+        })
+        .finally(function () {
+          createBtn.disabled = false;
+          createBtn.textContent = 'KHỞI TẠO HỒ SƠ FULL DNS & TẠO LINK CÀI ĐẶT';
+        });
+    });
+  </script>
+</body>
+</html>`;
+}
 
 function parseBase64Image(raw) {
   if (!raw || typeof raw !== "string") return null;
@@ -375,7 +728,10 @@ app.get("/", (req, res) => {
     frames: getFramesCatalog().length,
     ai_enabled: Boolean(GEMINI_API_KEY),
     ai_model: GEMINI_API_KEY ? GEMINI_MODEL : null,
-    last_ai_status: lastAiStatus
+    nextdns_api_enabled: Boolean(NEXTDNS_API_KEY),
+    dns_console_url: "/dns",
+    last_ai_status: lastAiStatus,
+    last_photobooth_status: lastPhotoboothStatus
   });
 });
 
@@ -406,9 +762,20 @@ app.get("/frames/:filename", async (req, res) => {
 });
 
 app.post("/compose", async (req, res) => {
+  const body = req.body || {};
+  const keys = Object.keys(body);
   try {
-    const { frameId = "noel_doodle", photos = [] } = req.body || {};
+    const { frameId = "noel_doodle", photos = [] } = body;
     if (!Array.isArray(photos) || photos.length === 0) {
+      lastPhotoboothStatus = {
+        time: new Date().toISOString(),
+        endpoint: "/compose",
+        frameId,
+        photosCount: 0,
+        ok: false,
+        keys,
+        error: "Thieu anh dau vao"
+      };
       return res.status(400).json({ ok: false, error: "Thieu anh dau vao" });
     }
     const frameItem = findFrameById(frameId);
@@ -445,8 +812,27 @@ app.post("/compose", async (req, res) => {
     resultCache.set(id, finalJpg);
     if (resultCache.size > 50) resultCache.delete(resultCache.keys().next().value);
 
+    lastPhotoboothStatus = {
+      time: new Date().toISOString(),
+      endpoint: "/compose",
+      frameId,
+      photosCount: photos.length,
+      ok: true,
+      keys,
+      error: null
+    };
+
     res.json({ ok: true, id, url: `https://locket-photobooth.onrender.com/pb-result/${id}` });
   } catch (err) {
+    lastPhotoboothStatus = {
+      time: new Date().toISOString(),
+      endpoint: "/compose",
+      frameId: body.frameId || null,
+      photosCount: Array.isArray(body.photos) ? body.photos.length : 0,
+      ok: false,
+      keys,
+      error: err.message
+    };
     res.status(500).json({ ok: false, error: err.message });
   }
 });
@@ -519,15 +905,77 @@ app.post("/generateCaption", async (req, res) => {
 });
 
 app.post("/createFilter", (req, res) => {
+  const body = req.body || {};
+  const data = body.data && typeof body.data === "object" ? body.data : body;
+  lastPhotoboothStatus = {
+    time: new Date().toISOString(),
+    endpoint: "/createFilter",
+    frameId: data.filter_id || data.frameId || null,
+    photosCount: 0,
+    ok: false,
+    keys: Object.keys(data),
+    error: "Route /createFilter dang tra ve data rong"
+  };
   res.json({ result: { status: 200, data: {} } });
 });
 
+app.get("/dns", (req, res) => {
+  const ip = getClientIp(req);
+  const ipTag = getIpTag(ip);
+  const existing = ipProfileLock.get(ip) || null;
+  res.set("Content-Type", "text/html; charset=utf-8");
+  res.send(buildDnsConsoleHtml(ipTag, existing));
+});
+
+app.post("/api/dns/create", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const rawName = String(body.name || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, 40);
+    const mode = body.mode === "admin" ? "admin" : "guest";
+    const adminKey = String(body.adminKey || "").trim();
+
+    if (!rawName) {
+      return res.status(400).json({ ok: false, error: "Tên Locket không được để trống." });
+    }
+
+    if (mode === "admin") {
+      if (!DNS_ADMIN_KEY || adminKey !== DNS_ADMIN_KEY) {
+        return res.status(403).json({ ok: false, error: "Sai mã quản trị (DNS_ADMIN_KEY)." });
+      }
+    }
+
+    const ip = getClientIp(req);
+    if (mode === "guest" && ipProfileLock.has(ip)) {
+      const existing = ipProfileLock.get(ip);
+      return res.json({ ok: true, reused: true, ...existing });
+    }
+
+    const created = await createNextDnsProfile(rawName);
+    const downloadUrl = `/dns.mobileconfig?id=${encodeURIComponent(created.profileId)}&name=${encodeURIComponent(created.displayName)}`;
+    const record = { ...created, downloadUrl };
+
+    if (mode === "guest") {
+      ipProfileLock.set(ip, record);
+    }
+
+    return res.json({ ok: true, reused: false, ...record });
+  } catch (err) {
+    console.error("/api/dns/create error:", err.message);
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.get("/dns.mobileconfig", (req, res) => {
+  const profileId = String(req.query.id || DEFAULT_NEXTDNS_ID).trim();
+  const displayName = String(req.query.name || "").trim();
+  const safeFileId = /^[a-zA-Z0-9]{4,16}$/.test(profileId) ? profileId : DEFAULT_NEXTDNS_ID;
+  const xml = buildFullDnsMobileConfig({ profileId: safeFileId, displayName });
+
   res.set("Content-Type", "application/x-apple-aspen-config");
-  res.set("Content-Disposition", 'attachment; filename="Locket_AntiRevoke.mobileconfig"');
-  res.send(DNS_MOBILECONFIG_XML);
+  res.set("Content-Disposition", `attachment; filename="Locket_DNS_${safeFileId}.mobileconfig"`);
+  res.send(xml);
 });
 
 app.listen(PORT, () => {
-  console.log(`Locket Photobooth server running on port ${PORT} (AI only: ${GEMINI_API_KEY ? GEMINI_MODEL : "missing key"})`);
+  console.log(`Locket Photobooth server running on port ${PORT} (AI: ${GEMINI_API_KEY ? GEMINI_MODEL : "off"}, NextDNS API: ${NEXTDNS_API_KEY ? "on" : "off"})`);
 });
