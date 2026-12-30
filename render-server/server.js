@@ -33,6 +33,7 @@ let lastPhotoboothStatus = {
   photosCount: 0,
   ok: null,
   keys: [],
+  preview: null,
   error: null
 };
 
@@ -703,6 +704,113 @@ function findFrameById(frameId) {
   return null;
 }
 
+function findCustomFrameInPayload(data) {
+  const catalog = getFramesCatalog();
+  const byId = new Map();
+  for (const cat of catalog) {
+    for (const item of cat.items || []) {
+      if (item && item.id) byId.set(String(item.id).toLowerCase(), item);
+    }
+  }
+
+  const candidateKeys = [
+    "filter_id", "filterId", "frame_id", "frameId",
+    "template_id", "templateId", "preset_id", "presetId",
+    "filter", "frame", "style", "id", "prompt"
+  ];
+  const candidates = [];
+  for (const k of candidateKeys) {
+    const v = data[k];
+    if (typeof v === "string" && v.trim()) {
+      candidates.push(v.trim());
+    } else if (v && typeof v === "object") {
+      for (const sub of ["id", "filter_id", "frame_id", "name", "key"]) {
+        if (typeof v[sub] === "string" && v[sub].trim()) candidates.push(v[sub].trim());
+      }
+    }
+  }
+  for (const v of Object.values(data)) {
+    if (typeof v === "string" && v.length > 0 && v.length <= 80 && !/^https?:\/\//i.test(v)) {
+      candidates.push(v.trim());
+    }
+  }
+
+  for (const raw of candidates) {
+    const norm = raw.toLowerCase();
+    if (byId.has(norm)) return byId.get(norm);
+    const stripped = norm.replace(/^(pb_|photobooth_|frame_|filter_|custom_)/, "");
+    if (byId.has(stripped)) return byId.get(stripped);
+  }
+
+  const sortedIds = [...byId.keys()].sort((a, b) => b.length - a.length);
+  for (const raw of candidates) {
+    const norm = raw.toLowerCase();
+    for (const id of sortedIds) {
+      if (norm.includes(id)) return byId.get(id);
+    }
+  }
+  return null;
+}
+
+async function extractPhotoBuffersFromPayload(data, authHeader) {
+  const urls = [];
+  const seenUrls = new Set();
+  const b64List = [];
+
+  function collect(val) {
+    if (!val) return;
+    if (typeof val === "string") {
+      const s = val.trim();
+      if (/^https?:\/\//i.test(s)) {
+        if (!seenUrls.has(s)) {
+          seenUrls.add(s);
+          urls.push(s);
+        }
+      } else if (/^data:image\//i.test(s) || (s.length > 500 && /^[A-Za-z0-9+/=\r\n]+$/.test(s.slice(0, 200)))) {
+        b64List.push(s);
+      }
+      return;
+    }
+    if (Array.isArray(val)) {
+      for (const item of val) collect(item);
+      return;
+    }
+    if (typeof val === "object") {
+      for (const k of ["url", "image_url", "imageUrl", "photo_url", "photoUrl", "download_url", "src", "base64", "image_base64", "data"]) {
+        if (val[k]) collect(val[k]);
+      }
+    }
+  }
+
+  const primaryKeys = [
+    "photos", "images", "image_urls", "imageUrls", "photo_urls", "photoUrls",
+    "media_urls", "mediaUrls", "input_images", "inputImages", "source_images",
+    "image_url", "imageUrl", "photo_url", "photoUrl", "original_image_url",
+    "source_image_url", "image_base64", "imageBase64", "image", "photo"
+  ];
+  for (const k of primaryKeys) {
+    if (data[k]) collect(data[k]);
+  }
+  if (urls.length === 0 && b64List.length === 0 && data.thumbnail_url) {
+    collect(data.thumbnail_url);
+  }
+
+  const buffers = [];
+  for (const u of urls) {
+    let r = await fetch(u);
+    if ((r.status === 401 || r.status === 403) && authHeader) {
+      r = await fetch(u, { headers: { Authorization: authHeader } });
+    }
+    if (!r.ok) throw new Error(`Khong tai duoc anh nguon (HTTP ${r.status})`);
+    buffers.push(Buffer.from(await r.arrayBuffer()));
+  }
+  for (const raw of b64List) {
+    const clean = raw.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "").replace(/\s+/g, "");
+    buffers.push(Buffer.from(clean, "base64"));
+  }
+  return buffers;
+}
+
 async function renderFramePng(frameId, slots, isThumb = false) {
   const cacheKey = `${frameId}_${JSON.stringify(slots)}`;
   if (isThumb && thumbPngCache.has(cacheKey)) return thumbPngCache.get(cacheKey);
@@ -774,6 +882,7 @@ app.post("/compose", async (req, res) => {
         photosCount: 0,
         ok: false,
         keys,
+        preview: null,
         error: "Thieu anh dau vao"
       };
       return res.status(400).json({ ok: false, error: "Thieu anh dau vao" });
@@ -819,6 +928,7 @@ app.post("/compose", async (req, res) => {
       photosCount: photos.length,
       ok: true,
       keys,
+      preview: null,
       error: null
     };
 
@@ -831,6 +941,7 @@ app.post("/compose", async (req, res) => {
       photosCount: Array.isArray(body.photos) ? body.photos.length : 0,
       ok: false,
       keys,
+      preview: null,
       error: err.message
     };
     res.status(500).json({ ok: false, error: err.message });
@@ -904,6 +1015,137 @@ app.post("/generateCaption", async (req, res) => {
   }
 });
 
+app.post("/generateFilteredImage", async (req, res) => {
+  const body = req.body || {};
+  const data = body.data && typeof body.data === "object" ? body.data : body;
+  const keys = Object.keys(data);
+  const preview = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (typeof v === "string") {
+      preview[k] = v.length > 100 ? `${v.slice(0, 70)}...(${v.length})` : v;
+    } else if (Array.isArray(v)) {
+      preview[k] = `Array(${v.length})`;
+    } else if (v && typeof v === "object") {
+      preview[k] = Object.keys(v).slice(0, 8);
+    } else {
+      preview[k] = v;
+    }
+  }
+
+  try {
+    const frameItem = findCustomFrameInPayload(data);
+    if (!frameItem) {
+      lastPhotoboothStatus = {
+        time: new Date().toISOString(),
+        endpoint: "/generateFilteredImage",
+        frameId: null,
+        photosCount: 0,
+        ok: false,
+        keys,
+        preview,
+        error: "Khong khop frameId trong frames.json (chuyen tiep Locket goc)"
+      };
+      const forwardHeaders = { "Content-Type": "application/json" };
+      if (req.headers.authorization) forwardHeaders["Authorization"] = req.headers.authorization;
+      const upstream = await fetch("https://api.locketcamera.com/generateFilteredImage", {
+        method: "POST",
+        headers: forwardHeaders,
+        body: JSON.stringify(body)
+      });
+      const text = await upstream.text();
+      res.status(upstream.status);
+      res.set("Content-Type", upstream.headers.get("content-type") || "application/json");
+      return res.send(text);
+    }
+
+    const decoded = await extractPhotoBuffersFromPayload(data, req.headers.authorization);
+    if (decoded.length === 0) {
+      lastPhotoboothStatus = {
+        time: new Date().toISOString(),
+        endpoint: "/generateFilteredImage",
+        frameId: frameItem.id,
+        photosCount: 0,
+        ok: false,
+        keys,
+        preview,
+        error: "Khong tim thay URL hoac base64 anh dau vao"
+      };
+      return res.status(400).json({ result: { status: 400, data: {} } });
+    }
+
+    const slots = frameItem.slots || [{ x: 0, y: 0, w: 1, h: 1 }];
+    const composites = [];
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i];
+      const src = decoded[i] || decoded[decoded.length - 1];
+      const buf = await sharp(src)
+        .rotate()
+        .resize(Math.max(1, Math.round(s.w * CANVAS_SIZE)), Math.max(1, Math.round(s.h * CANVAS_SIZE)), { fit: "cover" })
+        .png()
+        .toBuffer();
+      composites.push({ input: buf, left: Math.round(s.x * CANVAS_SIZE), top: Math.round(s.y * CANVAS_SIZE) });
+    }
+
+    if (!frameItem.frameless) {
+      const overlay = await renderFramePng(frameItem.id, slots, false);
+      composites.push({ input: overlay, left: 0, top: 0 });
+    }
+
+    const finalJpg = await sharp({
+      create: { width: CANVAS_SIZE, height: CANVAS_SIZE, channels: 4, background: { r: 18, g: 18, b: 20, alpha: 1 } }
+    })
+      .composite(composites)
+      .jpeg({ quality: 92 })
+      .toBuffer();
+
+    const id = crypto.randomBytes(16).toString("hex") + ".jpg";
+    resultCache.set(id, finalJpg);
+    if (resultCache.size > 50) resultCache.delete(resultCache.keys().next().value);
+
+    const mediaUrl = `https://api.locketcamera.com/media/pb-result/${id}`;
+    lastPhotoboothStatus = {
+      time: new Date().toISOString(),
+      endpoint: "/generateFilteredImage",
+      frameId: frameItem.id,
+      photosCount: decoded.length,
+      ok: true,
+      keys,
+      preview,
+      error: null
+    };
+
+    return res.json({
+      result: {
+        status: 200,
+        url: mediaUrl,
+        image_url: mediaUrl,
+        filtered_image_url: mediaUrl,
+        output_url: mediaUrl,
+        data: {
+          url: mediaUrl,
+          image_url: mediaUrl,
+          filtered_image_url: mediaUrl,
+          output_url: mediaUrl,
+          result_url: mediaUrl,
+          media_url: mediaUrl
+        }
+      }
+    });
+  } catch (err) {
+    lastPhotoboothStatus = {
+      time: new Date().toISOString(),
+      endpoint: "/generateFilteredImage",
+      frameId: null,
+      photosCount: 0,
+      ok: false,
+      keys,
+      preview,
+      error: err.message
+    };
+    return res.status(500).json({ result: { status: 500, data: {} } });
+  }
+});
+
 app.post("/createFilter", (req, res) => {
   const body = req.body || {};
   const data = body.data && typeof body.data === "object" ? body.data : body;
@@ -914,6 +1156,7 @@ app.post("/createFilter", (req, res) => {
     photosCount: 0,
     ok: false,
     keys: Object.keys(data),
+    preview: null,
     error: "Route /createFilter dang tra ve data rong"
   };
   res.json({ result: { status: 200, data: {} } });
